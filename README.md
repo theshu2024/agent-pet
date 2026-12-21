@@ -1,33 +1,38 @@
 # agent-pet 🐱⚡
 
-A **DeepSeek Harness (`@deepseek-ai/dsh`)** plugin that turns DeepSeek's live thinking (CoT reasoning) and tool-calling lifecycle into a native **macOS Cyber Cat (赛博小猫)** desktop pet.
+A **DeepSeek Harness (`@deepseek-ai/dsh`)** plugin that abstracts DeepSeek's agent lifecycle (thinking, reading, searching, coding, running commands, delegating, replying) into expressive native **macOS Cyber Cat (赛博小猫)** actions and concise status captions.
 
-> **MVP Scope:** macOS native (`AppKit` + `SwiftUI`, ~312 KB single binary, zero Electron bloat, zero npm runtime dependencies).
+> **MVP Scope:** macOS native (`AppKit` + `SwiftUI`, ~320 KB single binary, zero Electron bloat, zero npm runtime dependencies).
 
 ---
 
 ## ✨ Features
 
-- **Native macOS Floating Companion**: Transparent, borderless, non-activating `NSPanel` that floats smoothly across Spaces without stealing keyboard focus while you work in DeepSeek Harness.
-- **Live DeepSeek State Visualization**:
-  | DeepSeek Harness Event | Cyber Cat State | Visual Animation |
-  | --- | --- | --- |
-  | `turn/start` / `user/message` | `listening` | Ears perk up + cyan sonar pulse |
-  | `agent/assistant-stream` (`reasoning-delta`) / `step/start` | `thinking` | Tilts head curiously + glowing neon lightbulb + live CoT snippet bubble |
-  | `tool/call` (`bash`, `read_file`, `edit_file`, `search_web`, ...) | `tool_calling` | Holographic mini-keyboard appears + paws rapidly type (疯狂敲键盘) + code sparks + tool name & args |
-  | `agent/assistant-stream` (`text-delta`) / `assistant/message` | `responding` | Cheerful talking bounce + live reply preview |
-  | `turn/end` (`completed`) | `done` | Joyful `^ ^` eyes + celebration hop + neon sparkles |
-  | `tool/result` (`isError`) / `agent/request-error` | `error` | Startled bounce + dizzy `X X` eyes + alert badge |
-  | Inactivity (`sleepAfterMs`) | `sleeping` | Peaceful `- -` eyes + floating `Z z z` |
-  | Left-click the Cyber Cat | `petted` | Happy purr wiggle + floating pink hearts (emits `agent-pet/petted`) |
+- **Clean Action Abstraction (No Raw Log / CoT Spam)**: Never dumps live chain-of-thought text or noisy tool arguments on your desktop. Every agent operation maps to a dedicated Cyber Cat animation + a sleek single-line caption pill (auto-hidden during idle & sleep).
+- **Abstracted Cyber Cat Actions**:
+  | DeepSeek Harness Activity | Abstracted Action | Cyber Cat Animation | Default Caption |
+  | --- | --- | --- | --- |
+  | `turn/start` / `user/message` | `listening` | Ears perk up + cyan sonar ring | `收到指令！` |
+  | `step/start` / `reasoning-delta` | `thinking` | Head tilts left-right + glowing neon lightbulb | `烧脑思考中...` |
+  | `read_file` / `list_dir` / `glob` | `reading` | Floating holographic file card + eyes scanning lines | `翻阅资料中...` |
+  | `search_web` / `grep` / `fetch` | `searching` | Sweeping neon magnifying glass + radar wave | `雷达检索中...` |
+  | `edit_file` / `write_file` / `patch` | `coding` | Holographic keyboard + paws hammering rapidly (疯狂敲键盘) | `疯狂敲代码中...` |
+  | `bash` / `shell` / `run_command` | `running_cmd` | Neon `>_` terminal deck + emerald sparks | `执行命令中...` |
+  | `invoke_subagent` / `swarm` | `delegating` | Orbiting mini holographic cyber-cat drone | `召唤分身协作...` |
+  | Other MCP / API tools | `using_tool` | Spinning neon amber gear | `调用工具中...` |
+  | `text-delta` / `assistant/message` | `responding` | Cheerful talking bounce + emerald sparkles | `整理回复中...` |
+  | `turn/end` (`completed`) | `done` | Joyful `^ ^` eyes + celebration hop + stars | `搞定啦！` |
+  | `tool/result` (`isError`) / error | `error` | Startled shake + dizzy `X X` eyes + `!` badge | `哎呀，卡壳了！` |
+  | Inactivity (`sleepAfterMs`) | `sleeping` | Peaceful `- -` eyes + floating `Z z z` (no pill) | *(hidden)* |
+  | Left-click the Cyber Cat | `petted` | Happy purr wiggle + floating pink hearts | `呼噜呼噜~ ♥` |
 - **Desktop Controls**:
   - **Drag** anywhere on the cat to reposition.
-  - **Left-click** to pet the cat.
-  - **Right-click** or click the **macOS Menu Bar icon** to toggle thought bubbles, toggle always-on-top, change pet scale (`0.8x / 1.0x / 1.25x`), play a built-in preview, or quit.
+  - **Left-click** to pet the cat (emits `agent-pet/petted` on Cordis).
+  - **Right-click** or click the **macOS Menu Bar icon** to toggle captions, toggle always-on-top, resize (`0.8x / 1.0x / 1.25x`), play a built-in full-action preview, or quit.
 
 ---
 
-## 🚀 Install as a DeepSeek Harness Plugin
+## 🚀 Install in DeepSeek Harness
 
 ### Prerequisites (macOS)
 
@@ -35,32 +40,25 @@ A **DeepSeek Harness (`@deepseek-ai/dsh`)** plugin that turns DeepSeek's live th
 - Node.js `>= 20`
 - DeepSeek Harness (`@deepseek-ai/dsh`) `>= 0.2.0`
 
-### Install from GitHub
+### Desktop Client (DeepSeek Harness 客户端)
 
-```bash
-dsh plugin add github:theshu2024/agent-pet
-```
+- **Via UI**: Open **Settings → Plugins** and add `github:theshu2024/agent-pet` (or your local path `file:/path/to/agent-pet`), enable it, and restart the client.
+- **Via CLI**:
+  ```bash
+  dsh plugin --profile desktop add github:theshu2024/agent-pet
+  ```
 
-Or install into a specific profile (e.g. `web`):
+### Web Profile (`dsh web`)
 
 ```bash
 dsh plugin --profile web add github:theshu2024/agent-pet
 ```
 
-Or add from a local clone:
-
-```bash
-git clone https://github.com/theshu2024/agent-pet.git
-dsh plugin --profile web add ./agent-pet
-```
-
-When DeepSeek Harness boots the profile, `agent-pet` automatically compiles `macos/AgentPet.swift` on first run (if not already built during `postinstall`) and wakes up your Cyber Cat on your desktop.
-
 ---
 
 ## 🎮 Try the Standalone Demo (No API Key Needed)
 
-Want to see the Cyber Cat thinking, hammering its holographic keyboard, hitting a mock tool error, recovering, and celebrating right away?
+Replay all abstracted Cyber Cat actions locally on macOS:
 
 ```bash
 git clone https://github.com/theshu2024/agent-pet.git
@@ -70,9 +68,9 @@ npm run demo
 
 ---
 
-## ⚙️ Configuration
+## ⚙️ Configuration & Custom Captions
 
-You can customize the plugin in your profile's `cordis.patch.yml`:
+Customize behavior or override any action caption in your profile's `cordis.patch.yml`:
 
 ```yaml
 - patch:
@@ -82,39 +80,14 @@ You can customize the plugin in your profile's `cordis.patch.yml`:
       alwaysOnTop: true
       scale: 1.0          # 0.7 - 1.5
       sleepAfterMs: 45000 # ms before napping (0 to disable)
-      doneDurationMs: 4000
-      errorDurationMs: 5000
-      streamThrottleMs: 90
+      doneDurationMs: 3600
+      errorDurationMs: 4200
+      captions:
+        thinking: "思考中..."
+        coding: "写代码中..."
+        running_cmd: "跑命令中..."
+        done: "完成！"
 ```
-
----
-
-## 🏗️ Architecture
-
-```
-DeepSeek Harness (Cordis Runtime)
-  │  ctx.on('agent/assistant-stream')   # live reasoning-delta & text-delta
-  │  ctx.on('session/event')            # turn/*, step/*, tool/call, tool/result
-  │  ctx.on('tools/result')             # tool error telemetry
-  ▼
-src/index.js ──▶ src/state-machine.js (PetStateMachine: normalize & throttle)
-                      │  NDJSON over stdin/stdout
-                      ▼
-                 src/bridge.js (DesktopPetBridge: auto-compile & lifecycle)
-                      │
-                      ▼
-                 macos/AgentPet.swift (Native SwiftUI + AppKit 60fps Cyber Cat)
-```
-
-### Project Layout
-
-- `cordis.patch.yml` — DeepSeek Harness bundle patch entry (`dsh.bundle.patch`)
-- `src/index.js` / `src/index.d.ts` — Cordis plugin entry (`name`, `apply(ctx, config)`)
-- `src/state-machine.js` — Pure, unit-tested DSH event → pet state translator
-- `src/bridge.js` — macOS Swift compiler & NDJSON IPC bridge
-- `macos/AgentPet.swift` — Single-file native macOS floating Cyber Cat app
-- `bin/agent-pet.js` — CLI (`build`, `demo`, `watch`)
-- `test/state-machine.test.js` — Node built-in test suite (`npm test`)
 
 ---
 
@@ -127,7 +100,7 @@ npm test
 # Rebuild native macOS binary
 npm run build:mac
 
-# Launch interactive simulated DeepSeek workflow
+# Launch interactive demo of all actions
 npm run demo
 ```
 

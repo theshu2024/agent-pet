@@ -1,14 +1,14 @@
 import { DesktopPetBridge } from './bridge.js';
-import { PetStateMachine } from './state-machine.js';
+import { DEFAULT_CAPTIONS, PetStateMachine } from './state-machine.js';
 
 export const name = 'agent-pet';
 
 /**
  * DeepSeek Harness (Cordis) plugin entry point.
  *
- * Subscribes to live assistant streaming frames (`agent/assistant-stream`),
+ * Abstracts live assistant streaming frames (`agent/assistant-stream`),
  * durable session lifecycle events (`session/event`), tool results (`tools/result`),
- * and error channels, projecting them onto the native macOS Cyber Cat desktop pet.
+ * and errors into discrete Cyber Cat actions with curated short captions.
  *
  * @param {any} ctx Cordis Context
  * @param {import('./index.d.ts').AgentPetConfig} [config]
@@ -41,10 +41,10 @@ export function apply(ctx, config = {}) {
       bridge.send(msg);
     },
     {
-      doneDurationMs: config.doneDurationMs ?? 4000,
-      errorDurationMs: config.errorDurationMs ?? 5000,
+      doneDurationMs: config.doneDurationMs ?? 3600,
+      errorDurationMs: config.errorDurationMs ?? 4200,
       sleepAfterMs: config.sleepAfterMs ?? 45000,
-      streamThrottleMs: config.streamThrottleMs ?? 90,
+      captions: config.captions,
     },
   );
 
@@ -68,29 +68,29 @@ export function apply(ctx, config = {}) {
     }
   };
 
-  // 1. Live streaming frames (thinking / reasoning-delta / text-delta / tool-call blocks)
+  // 1. Live streaming frames -> abstract action transitions (no raw thought text)
   safeOn('agent/assistant-stream', (payload) => {
     machine.handleAssistantStream(payload);
   });
 
-  // 2. Durable session events (turn/start, step/start, tool/call, tool/result, turn/end, ...)
+  // 2. Durable session events (turn/*, step/*, tool/call, tool/result, ...)
   safeOn('session/event', (firstArg, secondArg) => {
     const event = secondArg ?? firstArg;
     machine.handleSessionEvent(event);
   });
 
-  // 3. Tool execution results (catches tool errors emitted directly on tools/result)
+  // 3. Tool execution results
   safeOn('tools/result', (exec, result) => {
     machine.handleToolResult(exec, result);
   });
 
   // 4. Request & agent-loop error telemetry
   safeOn('agent/request-error', (payload) => {
-    machine.handleError(payload?.error ?? payload, 'Model request error');
+    machine.handleError(payload?.error ?? payload);
   });
 
   safeOn('agent-loop/config-start-failed', (payload) => {
-    machine.handleError(payload?.error ?? payload, 'Agent loop error');
+    machine.handleError(payload?.error ?? payload);
   });
 
   // 5. Clean teardown when Cordis unloads or reloads the plugin
@@ -122,5 +122,5 @@ function resolveLogger(ctx) {
   return console;
 }
 
-export { PetStateMachine, DesktopPetBridge };
+export { DEFAULT_CAPTIONS, PetStateMachine, DesktopPetBridge };
 export default { name, apply };

@@ -1,148 +1,99 @@
 /**
- * Normalized pet states rendered by the macOS Cyber Cat desktop companion.
- * @typedef {'idle' | 'listening' | 'thinking' | 'tool_calling' | 'responding' | 'done' | 'error' | 'sleeping'} PetState
+ * Abstracted Cyber Cat action states (decoupled from raw streaming text/logs).
+ * @typedef {
+ *   | 'idle'
+ *   | 'listening'
+ *   | 'thinking'
+ *   | 'reading'
+ *   | 'searching'
+ *   | 'coding'
+ *   | 'running_cmd'
+ *   | 'delegating'
+ *   | 'using_tool'
+ *   | 'responding'
+ *   | 'done'
+ *   | 'error'
+ *   | 'sleeping'
+ * } PetAction
  */
 
 /**
  * Payload sent over NDJSON IPC to the desktop pet renderer.
+ * Only carries the abstracted action and curated caption — never raw CoT or log spam.
  * @typedef {Object} PetMessage
  * @property {'state' | 'config' | 'pet' | 'quit'} kind
- * @property {PetState} [state]
- * @property {string} [title]
- * @property {string} [detail]
- * @property {string} [toolName]
- * @property {string} [toolCategory]
+ * @property {PetAction} [state]
+ * @property {string} [caption]
  * @property {number} [turn]
  * @property {number} [step]
- * @property {number} [thoughtChars]
  * @property {number} [activeTools]
  * @property {number} [timestamp]
  */
 
+/**
+ * Default curated short captions for each abstracted Cyber Cat action.
+ * Empty string means no bubble is shown (e.g. idle / sleeping).
+ * @type {Record<PetAction, string>}
+ */
+export const DEFAULT_CAPTIONS = {
+  idle: '',
+  listening: '收到指令！',
+  thinking: '烧脑思考中...',
+  reading: '翻阅资料中...',
+  searching: '雷达检索中...',
+  coding: '疯狂敲代码中...',
+  running_cmd: '执行命令中...',
+  delegating: '召唤分身协作...',
+  using_tool: '调用工具中...',
+  responding: '整理回复中...',
+  done: '搞定啦！',
+  error: '哎呀，卡壳了！',
+  sleeping: '',
+};
+
 const DEFAULT_OPTIONS = {
-  doneDurationMs: 4000,
-  errorDurationMs: 5000,
+  doneDurationMs: 3600,
+  errorDurationMs: 4200,
   sleepAfterMs: 45000,
-  streamThrottleMs: 90,
-  maxDetailLength: 72,
 };
 
 /**
- * Classify a tool name into a visual category for the pet renderer.
+ * Map a DeepSeek Harness tool name to an abstracted Cyber Cat action.
  * @param {string} toolName
- * @returns {'terminal' | 'file' | 'edit' | 'search' | 'network' | 'agent' | 'generic'}
+ * @returns {'running_cmd' | 'delegating' | 'coding' | 'searching' | 'reading' | 'using_tool'}
  */
-export function classifyTool(toolName) {
+export function mapToolToAction(toolName) {
   const lower = String(toolName || '').toLowerCase();
-  if (/(bash|shell|exec|terminal|cmd|pty|run_command|\bsh\b)/.test(lower)) return 'terminal';
-  if (/(subagent|agent|spawn|delegate|swarm|task)/.test(lower)) return 'agent';
-  if (/(mcp|github|api|rpc|db|sql)/.test(lower)) return 'network';
-  if (/(edit|write|patch|replace|create_file|save)/.test(lower)) return 'edit';
-  if (/(search|grep|rg|query|web|browse|fetch|http|curl)/.test(lower)) return 'search';
-  if (/(read|view|list|ls|glob|find|fs|file|cat|tree)/.test(lower)) return 'file';
-  return 'generic';
+  if (/(bash|shell|exec|terminal|cmd|pty|run_command|\bsh\b)/.test(lower)) return 'running_cmd';
+  if (/(subagent|agent|spawn|delegate|swarm|task)/.test(lower)) return 'delegating';
+  if (/(edit|write|patch|replace|create_file|save|str_replace|apply_diff)/.test(lower)) return 'coding';
+  if (/(search|grep|rg|query|web|browse|fetch|http|curl|find_by_name)/.test(lower)) return 'searching';
+  if (/(read|view|list|ls|glob|find|fs|file|cat|tree|dir)/.test(lower)) return 'reading';
+  return 'using_tool';
 }
 
 /**
- * Compact and sanitize text for the floating pet speech/thought bubble.
- * @param {unknown} text
- * @param {number} maxLen
- * @returns {string}
- */
-export function compactText(text, maxLen = 72) {
-  if (text == null) return '';
-  const cleaned = String(text)
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (cleaned.length <= maxLen) return cleaned;
-  return `${cleaned.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
-}
-
-/**
- * Extract a short readable summary from tool call arguments (string or object).
- * @param {unknown} args
- * @param {number} maxLen
- * @returns {string}
- */
-export function summarizeToolArgs(args, maxLen = 56) {
-  if (args == null) return '';
-  let parsed = args;
-  if (typeof args === 'string') {
-    const trimmed = args.trim();
-    if (!trimmed) return '';
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      return compactText(trimmed, maxLen);
-    }
-  }
-  if (typeof parsed === 'object' && parsed !== null) {
-    const preferredKeys = [
-      'command',
-      'cmd',
-      'CommandLine',
-      'path',
-      'file_path',
-      'filePath',
-      'Path',
-      'query',
-      'pattern',
-      'url',
-      'prompt',
-      'target',
-    ];
-    for (const key of preferredKeys) {
-      if (typeof parsed[key] === 'string' && parsed[key].trim()) {
-        return compactText(parsed[key], maxLen);
-      }
-    }
-    const firstString = Object.values(parsed).find(
-      (v) => typeof v === 'string' && v.trim().length > 0,
-    );
-    if (firstString) return compactText(firstString, maxLen);
-  }
-  return '';
-}
-
-/**
- * Extract the tail snippet of streaming text so the bubble always feels alive.
- * @param {string} buffer
- * @param {number} maxLen
- * @returns {string}
- */
-function tailSnippet(buffer, maxLen = 72) {
-  const cleaned = String(buffer || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (cleaned.length <= maxLen) return cleaned;
-  const slice = cleaned.slice(-(maxLen - 1)).trimStart();
-  return `…${slice}`;
-}
-
-/**
- * Pure state machine translating DeepSeek Harness session, agent-stream, and tool events
- * into throttled, normalized desktop pet animation states.
+ * Pure state machine translating DeepSeek Harness session, assistant-stream,
+ * and tool events into discrete, deduplicated Cyber Cat actions + curated captions.
  */
 export class PetStateMachine {
   /**
    * @param {(msg: PetMessage) => void} emit
-   * @param {Partial<typeof DEFAULT_OPTIONS>} [options]
+   * @param {Partial<typeof DEFAULT_OPTIONS> & { captions?: Partial<Record<PetAction, string>> }} [options]
    */
   constructor(emit, options = {}) {
     this.emit = emit;
-    this.options = { ...DEFAULT_OPTIONS, ...options };
+    const { captions = {}, ...rest } = options;
+    this.options = { ...DEFAULT_OPTIONS, ...rest };
+    this.captions = { ...DEFAULT_CAPTIONS, ...captions };
 
-    /** @type {PetState} */
+    /** @type {PetAction} */
     this.state = 'idle';
     this.turn = 0;
     this.step = 0;
-    this.thoughtBuffer = '';
-    this.textBuffer = '';
-    this.thoughtChars = 0;
-    /** @type {Map<string, { name: string, summary: string }>} */
+    /** @type {Map<string, PetAction>} */
     this.activeTools = new Map();
 
-    this._lastStreamEmitAt = 0;
     this._settleTimer = null;
     this._sleepTimer = null;
 
@@ -151,7 +102,6 @@ export class PetStateMachine {
 
   /**
    * Handle a DeepSeek Harness `session/event` payload.
-   * Supports both `(session, event)` and normalized `(event)` objects.
    * @param {any} event
    */
   handleSessionEvent(event) {
@@ -164,37 +114,22 @@ export class PetStateMachine {
         this._clearTimers();
         this.turn = typeof data.turn === 'number' ? data.turn : this.turn + 1;
         this.step = 0;
-        this.thoughtBuffer = '';
-        this.textBuffer = '';
-        this.thoughtChars = 0;
         this.activeTools.clear();
-        this._transition('listening', {
-          title: 'Listening...',
-          detail: `Turn #${this.turn}`,
-        });
+        this._setAction('listening');
         break;
       }
 
       case 'user/message': {
         this._clearTimers();
-        const text = this._extractMessageText(data);
-        this._transition('listening', {
-          title: 'Got a task!',
-          detail: compactText(text, this.options.maxDetailLength) || 'Reading your prompt...',
-        });
+        this._setAction('listening');
         break;
       }
 
       case 'step/start': {
         this._clearTimers();
         this.step = typeof data.step === 'number' ? data.step : this.step + 1;
-        this.thoughtBuffer = '';
-        this.textBuffer = '';
         if (this.activeTools.size === 0) {
-          this._transition('thinking', {
-            title: 'DeepSeek Thinking...',
-            detail: `Step ${this.step} reasoning`,
-          });
+          this._setAction('thinking');
         }
         break;
       }
@@ -203,36 +138,19 @@ export class PetStateMachine {
         this._clearTimers();
         const callId = String(data.callId ?? data.id ?? `${Date.now()}-${Math.random()}`);
         const toolName = String(data.name ?? data.toolName ?? 'tool');
-        const summary = summarizeToolArgs(data.arguments ?? data.input ?? data.args);
-        this.activeTools.set(callId, { name: toolName, summary });
-        this._transition('tool_calling', {
-          title: `Running ${toolName}`,
-          detail: summary || `Invoking ${toolName}...`,
-          toolName,
-          toolCategory: classifyTool(toolName),
-        });
+        const action = mapToolToAction(toolName);
+        this.activeTools.set(callId, action);
+        this._setAction(action);
         break;
       }
 
       case 'tool/result': {
         const callId = data.callId != null ? String(data.callId) : null;
-        const finished = callId ? this.activeTools.get(callId) : null;
         if (callId) this.activeTools.delete(callId);
 
-        const toolName = String(data.name ?? data.toolName ?? finished?.name ?? 'tool');
         const isError = Boolean(data.isError ?? data.error);
-
         if (isError) {
-          const errText = compactText(
-            data.error?.message ?? data.error ?? data.content ?? `${toolName} failed`,
-            this.options.maxDetailLength,
-          );
-          this._transition('error', {
-            title: `${toolName} error`,
-            detail: errText,
-            toolName,
-            toolCategory: classifyTool(toolName),
-          });
+          this._setAction('error', { force: true });
           if (this.activeTools.size === 0) {
             this._scheduleSettle('idle', this.options.errorDurationMs);
           }
@@ -240,20 +158,10 @@ export class PetStateMachine {
         }
 
         if (this.activeTools.size > 0) {
-          const nextTool = this.activeTools.values().next().value;
-          this._transition('tool_calling', {
-            title: `Running ${nextTool.name}`,
-            detail: nextTool.summary || `Invoking ${nextTool.name}...`,
-            toolName: nextTool.name,
-            toolCategory: classifyTool(nextTool.name),
-          });
+          const nextAction = this.activeTools.values().next().value;
+          this._setAction(nextAction);
         } else {
-          this._transition('thinking', {
-            title: 'Analyzing result...',
-            detail: `Finished ${toolName}`,
-            toolName,
-            toolCategory: classifyTool(toolName),
-          });
+          this._setAction('thinking');
         }
         break;
       }
@@ -269,23 +177,18 @@ export class PetStateMachine {
         );
         if (hasToolCall || this.activeTools.size > 0) break;
 
-        const textBlock = blocks.find((b) => b && b.type === 'text' && b.text);
-        if (textBlock) {
-          this._transition('responding', {
-            title: 'Replying...',
-            detail: compactText(textBlock.text, this.options.maxDetailLength),
-          });
+        const hasText = blocks.some(
+          (b) => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim().length > 0,
+        );
+        if (hasText) {
+          this._setAction('responding');
         }
         break;
       }
 
       case 'step/end': {
-        // Wait for next step or turn/end; clear stale tool list if step closed cleanly
         if (data.error) {
-          this._transition('error', {
-            title: 'Step error',
-            detail: compactText(data.error?.message ?? data.error, this.options.maxDetailLength),
-          });
+          this._setAction('error', { force: true });
           this._scheduleSettle('idle', this.options.errorDurationMs);
         }
         break;
@@ -296,24 +199,13 @@ export class PetStateMachine {
         this.activeTools.clear();
         const reason = String(data.reason?.kind ?? data.reason ?? 'completed').toLowerCase();
         if (reason.includes('error') || reason.includes('fail')) {
-          this._transition('error', {
-            title: 'Turn failed',
-            detail: compactText(data.error?.message ?? data.reason ?? 'Something went wrong'),
-          });
+          this._setAction('error', { force: true });
           this._scheduleSettle('idle', this.options.errorDurationMs);
         } else if (reason.includes('abort') || reason.includes('cancel')) {
-          this._transition('idle', {
-            title: 'Paused',
-            detail: 'Turn cancelled',
-          });
+          this._setAction('idle');
           this._scheduleSleep();
         } else {
-          this._transition('done', {
-            title: 'All done!',
-            detail: this.thoughtChars > 0
-              ? `Thought ${this.thoughtChars} chars · Ready!`
-              : 'Task completed!',
-          });
+          this._setAction('done', { force: true });
           this._scheduleSettle('idle', this.options.doneDurationMs);
         }
         break;
@@ -326,7 +218,7 @@ export class PetStateMachine {
 
   /**
    * Handle a DeepSeek Harness `agent/assistant-stream` live frame payload.
-   * Accepts `{ agent, frame }` or a direct `frame` / `chunk` object.
+   * Only triggers clean action transitions — raw reasoning/text tokens are ignored.
    * @param {any} payload
    */
   handleAssistantStream(payload) {
@@ -340,12 +232,7 @@ export class PetStateMachine {
       this._clearTimers();
       if (typeof frame.turn === 'number') this.turn = frame.turn;
       if (typeof frame.step === 'number') this.step = frame.step;
-      this.thoughtBuffer = '';
-      this.textBuffer = '';
-      this._transition('thinking', {
-        title: 'DeepSeek Thinking...',
-        detail: 'Warming up neural circuits...',
-      });
+      this._setAction('thinking');
       return;
     }
 
@@ -361,23 +248,12 @@ export class PetStateMachine {
         this._clearTimers();
         const blockType = chunk.blockType ?? chunk.block?.type;
         if (blockType === 'reasoning' || blockType === 'thinking') {
-          this._transition('thinking', {
-            title: 'DeepSeek Thinking...',
-            detail: tailSnippet(this.thoughtBuffer, this.options.maxDetailLength) || 'Reasoning...',
-          });
+          this._setAction('thinking');
         } else if (blockType === 'tool-call' || blockType === 'tool_use') {
           const toolName = String(chunk.name ?? chunk.toolName ?? chunk.block?.name ?? 'tool');
-          this._transition('tool_calling', {
-            title: `Preparing ${toolName}`,
-            detail: `Building arguments for ${toolName}...`,
-            toolName,
-            toolCategory: classifyTool(toolName),
-          });
+          this._setAction(mapToolToAction(toolName));
         } else if (blockType === 'text') {
-          this._transition('responding', {
-            title: 'Writing reply...',
-            detail: tailSnippet(this.textBuffer, this.options.maxDetailLength) || 'Composing...',
-          });
+          this._setAction('responding');
         }
         break;
       }
@@ -385,14 +261,8 @@ export class PetStateMachine {
       case 'reasoning-delta':
       case 'thinking-delta': {
         this._clearTimers();
-        const delta = String(chunk.text ?? chunk.delta ?? '');
-        if (!delta) break;
-        this.thoughtBuffer = (this.thoughtBuffer + delta).slice(-600);
-        this.thoughtChars += delta.length;
-        this._emitThrottled('thinking', {
-          title: 'DeepSeek Thinking...',
-          detail: tailSnippet(this.thoughtBuffer, this.options.maxDetailLength),
-        });
+        // Deduplicated: stays cleanly in 'thinking' without streaming text
+        this._setAction('thinking');
         break;
       }
 
@@ -400,24 +270,13 @@ export class PetStateMachine {
       case 'tool_call_delta': {
         this._clearTimers();
         const toolName = String(chunk.name ?? chunk.toolName ?? 'tool');
-        this._emitThrottled('tool_calling', {
-          title: `Calling ${toolName}`,
-          detail: `Preparing ${toolName}...`,
-          toolName,
-          toolCategory: classifyTool(toolName),
-        });
+        this._setAction(mapToolToAction(toolName));
         break;
       }
 
       case 'text-delta': {
         this._clearTimers();
-        const delta = String(chunk.text ?? chunk.delta ?? '');
-        if (!delta) break;
-        this.textBuffer = (this.textBuffer + delta).slice(-400);
-        this._emitThrottled('responding', {
-          title: 'Writing reply...',
-          detail: tailSnippet(this.textBuffer, this.options.maxDetailLength),
-        });
+        this._setAction('responding');
         break;
       }
 
@@ -425,13 +284,7 @@ export class PetStateMachine {
         const block = chunk.block;
         if (block?.type === 'tool-call' || block?.type === 'tool_use') {
           const toolName = String(block.name ?? 'tool');
-          const summary = summarizeToolArgs(block.arguments ?? block.input);
-          this._transition('tool_calling', {
-            title: `Running ${toolName}`,
-            detail: summary || `Invoking ${toolName}...`,
-            toolName,
-            toolCategory: classifyTool(toolName),
-          });
+          this._setAction(mapToolToAction(toolName));
         }
         break;
       }
@@ -443,37 +296,23 @@ export class PetStateMachine {
 
   /**
    * Handle direct `tools/result` Cordis events if fired outside session/event.
-   * @param {any} exec
+   * @param {any} _exec
    * @param {any} result
    */
-  handleToolResult(exec, result) {
+  handleToolResult(_exec, result) {
     if (!result || !result.isError) return;
-    const toolName = String(exec?.name ?? exec?.toolName ?? 'tool');
-    this._transition('error', {
-      title: `${toolName} failed`,
-      detail: compactText(result.error?.message ?? result.content ?? 'Tool execution error'),
-      toolName,
-      toolCategory: classifyTool(toolName),
-    });
+    this._setAction('error', { force: true });
     this._scheduleSettle('idle', this.options.errorDurationMs);
   }
 
   /**
    * Handle model / request errors.
-   * @param {unknown} error
-   * @param {string} [title]
+   * @param {unknown} _error
    */
-  handleError(error, title = 'DeepSeek error') {
+  handleError(_error) {
     this._clearTimers();
     this.activeTools.clear();
-    const message =
-      error && typeof error === 'object' && 'message' in error
-        ? String(error.message)
-        : String(error ?? 'Unexpected error');
-    this._transition('error', {
-      title,
-      detail: compactText(message, this.options.maxDetailLength),
-    });
+    this._setAction('error', { force: true });
     this._scheduleSettle('idle', this.options.errorDurationMs);
   }
 
@@ -485,50 +324,23 @@ export class PetStateMachine {
   }
 
   /**
-   * @param {any} data
-   * @returns {string}
+   * Transition to a new abstracted action. Duplicate transitions to the same action
+   * are ignored unless `force` is true, preventing any UI flicker during streaming.
+   * @param {PetAction} nextAction
+   * @param {{ force?: boolean }} [opts]
    */
-  _extractMessageText(data) {
-    if (typeof data?.text === 'string') return data.text;
-    if (typeof data?.content === 'string') return data.content;
-    if (Array.isArray(data?.content)) {
-      const part = data.content.find((p) => p && typeof p.text === 'string');
-      if (part) return part.text;
-    }
-    return '';
-  }
-
-  /**
-   * @param {PetState} nextState
-   * @param {Partial<PetMessage>} fields
-   */
-  _emitThrottled(nextState, fields) {
-    const now = Date.now();
-    const stateChanged = this.state !== nextState;
-    if (!stateChanged && now - this._lastStreamEmitAt < this.options.streamThrottleMs) {
+  _setAction(nextAction, opts = {}) {
+    if (!opts.force && this.state === nextAction) {
       return;
     }
-    this._lastStreamEmitAt = now;
-    this._transition(nextState, fields);
-  }
-
-  /**
-   * @param {PetState} nextState
-   * @param {Partial<PetMessage>} [fields]
-   */
-  _transition(nextState, fields = {}) {
-    this.state = nextState;
+    this.state = nextAction;
     /** @type {PetMessage} */
     const msg = {
       kind: 'state',
-      state: nextState,
-      title: fields.title ?? '',
-      detail: fields.detail ?? '',
-      toolName: fields.toolName ?? '',
-      toolCategory: fields.toolCategory ?? '',
+      state: nextAction,
+      caption: this.captions[nextAction] ?? '',
       turn: this.turn,
       step: this.step,
-      thoughtChars: this.thoughtChars,
       activeTools: this.activeTools.size,
       timestamp: Date.now(),
     };
@@ -536,15 +348,15 @@ export class PetStateMachine {
   }
 
   /**
-   * @param {PetState} targetState
+   * @param {PetAction} targetAction
    * @param {number} delayMs
    */
-  _scheduleSettle(targetState, delayMs) {
+  _scheduleSettle(targetAction, delayMs) {
     if (this._settleTimer) clearTimeout(this._settleTimer);
     this._settleTimer = setTimeout(() => {
       this._settleTimer = null;
-      this._transition(targetState, { title: '', detail: '' });
-      if (targetState === 'idle') {
+      this._setAction(targetAction);
+      if (targetAction === 'idle') {
         this._scheduleSleep();
       }
     }, delayMs);
@@ -557,10 +369,7 @@ export class PetStateMachine {
     this._sleepTimer = setTimeout(() => {
       this._sleepTimer = null;
       if (this.state === 'idle') {
-        this._transition('sleeping', {
-          title: 'Zzz...',
-          detail: 'Waiting for DeepSeek...',
-        });
+        this._setAction('sleeping');
       }
     }, this.options.sleepAfterMs);
     this._sleepTimer.unref?.();
