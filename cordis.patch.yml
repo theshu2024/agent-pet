@@ -6,4 +6,6 @@
         showBubble: true
         alwaysOnTop: true
         scale: 1.0
+        minDwellMs: 1500
+        toolReturnGraceMs: 480
         sleepAfterMs: 45000

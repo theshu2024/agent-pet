@@ -4,10 +4,11 @@ import SwiftUI
 
 // MARK: - IPC Protocol Models
 
-enum PetAction: String, Codable {
+enum PetAction: String, Codable, CaseIterable {
     case idle
     case listening
     case thinking
+    case waitingApproval = "waiting_approval"
     case reading
     case searching
     case coding
@@ -24,6 +25,7 @@ enum PetAction: String, Codable {
         case .idle: return ""
         case .listening: return "收到指令！"
         case .thinking: return "烧脑思考中..."
+        case .waitingApproval: return "等你授权哦~"
         case .reading: return "翻阅资料中..."
         case .searching: return "雷达检索中..."
         case .coding: return "疯狂敲代码中..."
@@ -45,31 +47,28 @@ enum PetAction: String, Codable {
         }
     }
 
-    var isBusyWork: Bool {
+    var accentRGB: (Double, Double, Double) {
         switch self {
-        case .thinking, .reading, .searching, .coding, .runningCmd, .delegating, .usingTool, .responding:
-            return true
-        default:
-            return false
+        case .idle: return (0.22, 0.74, 0.97)             // DeepSeek Cyan
+        case .listening: return (0.38, 0.86, 0.99)        // Bright Sky
+        case .thinking: return (0.99, 0.80, 0.18)         // Lightbulb Gold
+        case .waitingApproval: return (0.99, 0.58, 0.18)  // Warm Approval Orange-Gold
+        case .reading: return (0.34, 0.82, 0.99)          // Hologram Blue
+        case .searching: return (0.20, 0.86, 0.82)        // Radar Teal
+        case .coding: return (0.68, 0.55, 0.99)           // Cyber Violet
+        case .runningCmd: return (0.22, 0.88, 0.58)       // Matrix Emerald
+        case .delegating: return (0.96, 0.52, 0.82)       // Holo Pink
+        case .usingTool: return (0.98, 0.64, 0.26)        // Cyber Amber
+        case .responding: return (0.20, 0.84, 0.62)       // Mint Green
+        case .done: return (0.29, 0.88, 0.50)             // Success Green
+        case .error: return (0.98, 0.44, 0.52)            // Alert Rose
+        case .sleeping: return (0.58, 0.64, 0.74)         // Soft Slate
         }
     }
 
     var accentColor: Color {
-        switch self {
-        case .idle: return Color(red: 0.22, green: 0.74, blue: 0.97)         // DeepSeek Cyan
-        case .listening: return Color(red: 0.38, green: 0.85, blue: 0.98)    // Bright Sky
-        case .thinking: return Color(red: 0.99, green: 0.80, blue: 0.18)     // Lightbulb Gold
-        case .reading: return Color(red: 0.34, green: 0.82, blue: 0.99)      // Hologram Blue
-        case .searching: return Color(red: 0.20, green: 0.86, blue: 0.82)    // Radar Teal
-        case .coding: return Color(red: 0.68, green: 0.55, blue: 0.99)       // Cyber Violet
-        case .runningCmd: return Color(red: 0.22, green: 0.88, blue: 0.58)   // Matrix Emerald
-        case .delegating: return Color(red: 0.96, green: 0.52, blue: 0.82)   // Holo Pink
-        case .usingTool: return Color(red: 0.98, green: 0.64, blue: 0.26)    // Cyber Amber
-        case .responding: return Color(red: 0.20, green: 0.83, blue: 0.60)   // Mint Green
-        case .done: return Color(red: 0.29, green: 0.87, blue: 0.50)         // Success Green
-        case .error: return Color(red: 0.98, green: 0.44, blue: 0.52)        // Alert Rose
-        case .sleeping: return Color(red: 0.58, green: 0.64, blue: 0.72)     // Soft Slate
-        }
+        let (r, g, b) = accentRGB
+        return Color(red: r, green: g, blue: b)
     }
 
     var badgeSymbol: String {
@@ -77,18 +76,36 @@ enum PetAction: String, Codable {
         case .idle: return "sparkles"
         case .listening: return "ear"
         case .thinking: return "lightbulb.fill"
-        case .reading: return "doc.text.magnifyingglass"
-        case .searching: return "antenna.radiowaves.left.and.right"
+        case .waitingApproval: return "hand.raised.fill"
+        case .reading: return "book.fill"
+        case .searching: return "magnifyingglass"
         case .coding: return "keyboard.fill"
         case .runningCmd: return "terminal.fill"
         case .delegating: return "person.2.wave.2.fill"
-        case .usingTool: return "wrench.and.screwdriver.fill"
+        case .usingTool: return "gearshape.2.fill"
         case .responding: return "bubble.left.and.bubble.right.fill"
         case .done: return "checkmark.seal.fill"
         case .error: return "exclamationmark.triangle.fill"
         case .sleeping: return "moon.zzz.fill"
         }
     }
+}
+
+enum PropKind: CaseIterable {
+    case lightbulb
+    case approvalShield
+    case keyboard
+    case terminal
+    case holoBook
+    case radarGlass
+    case miniDrones
+    case gears
+    case chatBubbles
+    case sparkles
+    case hearts
+    case zzz
+    case errorBadge
+    case sonarRing
 }
 
 struct IncomingMessage: Decodable {
@@ -98,9 +115,367 @@ struct IncomingMessage: Decodable {
     let turn: Int?
     let step: Int?
     let activeTools: Int?
+    let pendingApprovals: Int?
     let showBubble: Bool?
     let alwaysOnTop: Bool?
     let scale: Double?
+}
+
+// MARK: - 60fps Smoothly Interpolated Skeletal Rig
+
+@MainActor
+final class CatRigAnimator {
+    private var lastTime: TimeInterval?
+    private var lastAction: PetAction = .idle
+    private var lastPetted: Bool = false
+
+    // Transition squash-and-stretch impulse (decays 1 -> 0)
+    var transitionPulse: Double = 0.0
+
+    // Smoothed whole-body & head pose
+    var bodyX: Double = 0
+    var bodyY: Double = 0
+    var bodyScaleX: Double = 1.0
+    var bodyScaleY: Double = 1.0
+    var bodyTilt: Double = 0
+
+    var headX: Double = 0
+    var headY: Double = 0
+    var headTilt: Double = 0
+    var earLeftDeg: Double = 0
+    var earRightDeg: Double = 0
+
+    // Smoothed paw coordinates (relative to body center/base)
+    var leftPawX: Double = -18
+    var leftPawY: Double = 0
+    var rightPawX: Double = 18
+    var rightPawY: Double = 0
+
+    // Smoothed glow RGB
+    var glowR: Double = 0.22
+    var glowG: Double = 0.74
+    var glowB: Double = 0.97
+
+    // Per-prop crossfade weights (0 = hidden, 1 = fully visible)
+    var propWeight: [PropKind: Double] = Dictionary(uniqueKeysWithValues: PropKind.allCases.map { ($0, 0.0) })
+
+    func step(now: TimeInterval, action: PetAction, isPetted: Bool) {
+        let dt: Double
+        if let prev = lastTime {
+            dt = min(0.05, max(0.001, now - prev))
+        } else {
+            dt = 1.0 / 60.0
+        }
+        lastTime = now
+
+        if action != lastAction || isPetted != lastPetted {
+            transitionPulse = 1.0
+            lastAction = action
+            lastPetted = isPetted
+        } else {
+            transitionPulse *= exp(-dt * 7.2)
+            if transitionPulse < 0.002 { transitionPulse = 0 }
+        }
+
+        // Compute target pose for current frame & action
+        let target = computeTargetPose(t: now, action: action, isPetted: isPetted)
+
+        // Exponential damping factors (smooth, zero snap!)
+        let poseBlend = 1.0 - exp(-dt * 9.0)
+        let pawBlend = 1.0 - exp(-dt * 15.0)
+        let colorBlend = 1.0 - exp(-dt * 6.5)
+        let propBlend = 1.0 - exp(-dt * 8.5)
+
+        bodyX += (target.bodyX - bodyX) * poseBlend
+        bodyY += (target.bodyY - bodyY) * poseBlend
+        bodyScaleX += (target.bodyScaleX - bodyScaleX) * poseBlend
+        bodyScaleY += (target.bodyScaleY - bodyScaleY) * poseBlend
+        bodyTilt += (target.bodyTilt - bodyTilt) * poseBlend
+
+        headX += (target.headX - headX) * poseBlend
+        headY += (target.headY - headY) * poseBlend
+        headTilt += (target.headTilt - headTilt) * poseBlend
+        earLeftDeg += (target.earLeftDeg - earLeftDeg) * poseBlend
+        earRightDeg += (target.earRightDeg - earRightDeg) * poseBlend
+
+        leftPawX += (target.leftPawX - leftPawX) * pawBlend
+        leftPawY += (target.leftPawY - leftPawY) * pawBlend
+        rightPawX += (target.rightPawX - rightPawX) * pawBlend
+        rightPawY += (target.rightPawY - rightPawY) * pawBlend
+
+        let targetRGB = isPetted ? (0.96, 0.45, 0.71) : action.accentRGB
+        glowR += (targetRGB.0 - glowR) * colorBlend
+        glowG += (targetRGB.1 - glowG) * colorBlend
+        glowB += (targetRGB.2 - glowB) * colorBlend
+
+        let activeProp = activePropFor(action: action, isPetted: isPetted)
+        for kind in PropKind.allCases {
+            let goal = (kind == activeProp) ? 1.0 : 0.0
+            let current = propWeight[kind] ?? 0.0
+            let next = current + (goal - current) * propBlend
+            propWeight[kind] = next < 0.004 ? 0.0 : (next > 0.996 ? 1.0 : next)
+        }
+    }
+
+    var glowColor: Color {
+        Color(red: glowR, green: glowG, blue: glowB)
+    }
+
+    private func activePropFor(action: PetAction, isPetted: Bool) -> PropKind? {
+        if isPetted { return .hearts }
+        switch action {
+        case .idle: return nil
+        case .listening: return .sonarRing
+        case .thinking: return .lightbulb
+        case .waitingApproval: return .approvalShield
+        case .reading: return .holoBook
+        case .searching: return .radarGlass
+        case .coding: return .keyboard
+        case .runningCmd: return .terminal
+        case .delegating: return .miniDrones
+        case .usingTool: return .gears
+        case .responding: return .chatBubbles
+        case .done: return .sparkles
+        case .error: return .errorBadge
+        case .sleeping: return .zzz
+        }
+    }
+
+    private struct TargetPose {
+        var bodyX: Double = 0
+        var bodyY: Double = 0
+        var bodyScaleX: Double = 1.0
+        var bodyScaleY: Double = 1.0
+        var bodyTilt: Double = 0
+        var headX: Double = 0
+        var headY: Double = 0
+        var headTilt: Double = 0
+        var earLeftDeg: Double = 0
+        var earRightDeg: Double = 0
+        var leftPawX: Double = -16
+        var leftPawY: Double = -4
+        var rightPawX: Double = 16
+        var rightPawY: Double = -4
+    }
+
+    private func computeTargetPose(t: TimeInterval, action: PetAction, isPetted: Bool) -> TargetPose {
+        var p = TargetPose()
+        let breathe = sin(t * (action == .sleeping ? 1.5 : 2.8))
+
+        if isPetted {
+            p.bodyY = -abs(sin(t * 7.0)) * 5.0
+            p.bodyScaleX = 1.0 + sin(t * 7.0) * 0.04
+            p.bodyScaleY = 1.0 - sin(t * 7.0) * 0.03
+            p.headTilt = sin(t * 8.0) * 10.0
+            p.earLeftDeg = -6.0
+            p.earRightDeg = 6.0
+            p.leftPawX = -15
+            p.leftPawY = -12 + sin(t * 8.0) * 3.0
+            p.rightPawX = 15
+            p.rightPawY = -12 - sin(t * 8.0) * 3.0
+            return p
+        }
+
+        switch action {
+        case .idle:
+            // Multi-beat natural idle behaviors cycling smoothly every 12 seconds!
+            let cycle = t.truncatingRemainder(dividingBy: 12.0)
+            p.bodyY = breathe * 1.4
+            p.bodyScaleY = 1.0 + breathe * 0.018
+            p.headY = breathe * 1.2
+            if cycle > 3.2 && cycle < 5.6 {
+                // Curious look-around
+                let phase = sin((cycle - 3.2) / 2.4 * .pi)
+                p.headTilt = phase * 7.5
+                p.headX = phase * 3.0
+                p.earLeftDeg = -phase * 5.0
+            } else if cycle > 7.4 && cycle < 9.6 {
+                // Cute paw-lift / face-groom gesture
+                let phase = sin((cycle - 7.4) / 2.2 * .pi)
+                p.rightPawX = 12 - phase * 4.0
+                p.rightPawY = -4 - phase * 22.0 + sin(t * 9.0) * 2.5 * phase
+                p.headTilt = -phase * 6.0
+            } else if cycle > 10.2 && cycle < 11.7 {
+                // Tiny cozy stretch
+                let phase = sin((cycle - 10.2) / 1.5 * .pi)
+                p.bodyScaleX = 1.0 + phase * 0.07
+                p.bodyScaleY = 1.0 - phase * 0.06
+                p.bodyY = phase * 2.5
+                p.headY = phase * 3.0
+            } else {
+                p.headTilt = sin(t * 1.2) * 2.0
+            }
+
+        case .listening:
+            // Alert stretch up + perked ears
+            p.bodyY = -3.0 + breathe * 1.2
+            p.bodyScaleX = 0.96
+            p.bodyScaleY = 1.05
+            p.headY = -3.0
+            p.headTilt = -6.0 + sin(t * 2.6) * 2.2
+            p.earLeftDeg = 6.0
+            p.earRightDeg = -6.0
+            p.leftPawX = -15
+            p.leftPawY = -6
+            p.rightPawX = 15
+            p.rightPawY = -6
+
+        case .thinking:
+            // Classic paw-to-chin pondering pose + slow curious tilt & nod
+            let sway = sin(t * 1.9)
+            p.bodyY = breathe * 1.5
+            p.bodyTilt = sway * 2.0
+            p.headTilt = sway * 10.5
+            p.headX = sway * 2.5
+            p.headY = breathe * 1.2
+            p.earLeftDeg = -4.0 + sway * 3.0
+            p.earRightDeg = 4.0 + sway * 3.0
+            // Right paw lifted right up under chin (托腮!)
+            p.leftPawX = -17
+            p.leftPawY = -5
+            p.rightPawX = 8
+            p.rightPawY = -28 + sin(t * 3.2) * 2.0
+
+        case .waitingApproval:
+            // Eager begging / raising BOTH paws waving for user's green light!
+            let eagerBounce = abs(sin(t * 4.6))
+            p.bodyY = -eagerBounce * 4.5
+            p.bodyScaleX = 1.02 - eagerBounce * 0.03
+            p.bodyScaleY = 0.98 + eagerBounce * 0.04
+            p.headY = -2.0 - eagerBounce * 2.0
+            p.headTilt = sin(t * 3.6) * 6.5
+            p.earLeftDeg = 5.0 + sin(t * 6.0) * 5.0
+            p.earRightDeg = -5.0 - sin(t * 6.0) * 5.0
+            // Both paws lifted up waving at the user!
+            p.leftPawX = -15
+            p.leftPawY = -26 - sin(t * 7.0) * 5.0
+            p.rightPawX = 15
+            p.rightPawY = -26 + sin(t * 7.0) * 5.0
+
+        case .reading:
+            // Cozy lean-back holding holographic tablet, nodding subtly at page flips
+            let pageCycle = t.truncatingRemainder(dividingBy: 2.2)
+            let flipNod = (pageCycle > 1.85) ? sin((pageCycle - 1.85) / 0.35 * .pi) * 4.0 : 0.0
+            p.bodyY = 1.5 + breathe * 1.0
+            p.bodyTilt = -2.5
+            p.headY = 2.0 + flipNod * 0.5
+            p.headTilt = 3.5 + sin(t * 1.8) * 2.5 + flipNod
+            p.leftPawX = -25
+            p.leftPawY = -12 + sin(t * 2.8) * 1.5
+            p.rightPawX = 25
+            p.rightPawY = -12 + sin(t * 2.8) * 1.5
+
+        case .searching:
+            // Detective peering side-to-side holding a glowing magnifying glass!
+            let peek = sin(t * 2.3)
+            p.bodyX = peek * 6.0
+            p.bodyTilt = peek * 5.0
+            p.bodyY = -1.5 + abs(peek) * 1.5
+            p.headX = peek * 4.5
+            p.headTilt = peek * 8.5
+            p.earLeftDeg = 4.0
+            p.earRightDeg = -4.0
+            p.leftPawX = -24 + peek * 5.0
+            p.leftPawY = -22 + cos(t * 2.5) * 4.0
+            p.rightPawX = 16
+            p.rightPawY = -5
+
+        case .coding, .runningCmd:
+            // Energetic forward lean + variable-burst typing rhythm (burst -> micro-pause -> burst)
+            let burstWindow = t.truncatingRemainder(dividingBy: 2.6)
+            let isTypingBurst = burstWindow < 2.1
+            let speed = action == .coding ? 24.0 : 20.0
+            let tap = isTypingBurst ? sin(t * speed) : 0.0
+            p.bodyY = 1.0 + (isTypingBurst ? abs(tap) * 1.4 : breathe * 1.0)
+            p.bodyScaleX = 1.03
+            p.bodyScaleY = 0.97
+            p.bodyTilt = isTypingBurst ? sin(t * 8.0) * 2.2 : 0
+            p.headY = 2.5
+            p.headTilt = isTypingBurst ? sin(t * 10.0) * 3.0 : -3.0
+            p.earLeftDeg = -7.0
+            p.earRightDeg = 7.0
+            p.leftPawX = -17
+            p.leftPawY = -12 + (tap > 0 ? -7.5 : 0.0)
+            p.rightPawX = 17
+            p.rightPawY = -12 + (tap <= 0 ? -7.5 : 0.0)
+
+        case .delegating:
+            // Commander pose: right paw conducting orbiting mini-cat drones
+            p.bodyY = -2.0 + breathe * 1.4
+            p.headTilt = sin(t * 2.4) * 5.0
+            p.leftPawX = -16
+            p.leftPawY = -5
+            p.rightPawX = 22
+            p.rightPawY = -26 + sin(t * 4.5) * 5.0
+
+        case .usingTool:
+            // Tinkerer pose: both paws slightly raised working with spinning gears
+            p.bodyY = breathe * 1.4
+            p.headTilt = sin(t * 3.5) * 5.5
+            p.leftPawX = -14 + sin(t * 6.0) * 3.0
+            p.leftPawY = -14 + cos(t * 6.0) * 2.5
+            p.rightPawX = 18 + cos(t * 6.0) * 3.0
+            p.rightPawY = -18 + sin(t * 6.0) * 2.5
+
+        case .responding:
+            // Cheerful bouncy talking pose with expressive paw gesture
+            let bounce = abs(sin(t * 5.6))
+            p.bodyY = -bounce * 4.0
+            p.headY = -bounce * 2.0
+            p.headTilt = sin(t * 4.2) * 5.0
+            p.leftPawX = -16
+            p.leftPawY = -6
+            p.rightPawX = 20
+            p.rightPawY = -18 - bounce * 6.0
+
+        case .done:
+            // Celebratory double-hop + BOTH paws raised high in a "Yay!" cheer!
+            let hop = abs(sin(t * 6.8))
+            p.bodyY = -hop * 12.0
+            p.bodyScaleX = 1.0 - hop * 0.06
+            p.bodyScaleY = 1.0 + hop * 0.08
+            p.headY = -hop * 3.0
+            p.headTilt = sin(t * 6.8) * 7.5
+            p.earLeftDeg = 6.0
+            p.earRightDeg = -6.0
+            p.leftPawX = -22
+            p.leftPawY = -32 - hop * 5.0
+            p.rightPawX = 22
+            p.rightPawY = -32 - hop * 5.0
+
+        case .error:
+            // Startled recoil + flattened ears + tremble
+            let shake = sin(t * 22.0)
+            p.bodyX = shake * 2.8
+            p.bodyY = 2.0
+            p.bodyScaleX = 1.07
+            p.bodyScaleY = 0.93
+            p.headTilt = shake * 6.5
+            p.earLeftDeg = -22.0
+            p.earRightDeg = 22.0
+            p.leftPawX = -22
+            p.leftPawY = -16
+            p.rightPawX = 22
+            p.rightPawY = -16
+
+        case .sleeping:
+            // Curled loaf posture (真正趴成猫饼!)
+            p.bodyY = 13.0 + breathe * 1.2
+            p.bodyScaleX = 1.18 + breathe * 0.025
+            p.bodyScaleY = 0.74 - breathe * 0.015
+            p.headY = 18.0 + breathe * 1.0
+            p.headX = -4.0
+            p.headTilt = 10.0
+            p.earLeftDeg = -14.0
+            p.earRightDeg = 14.0
+            p.leftPawX = -13
+            p.leftPawY = 2.0
+            p.rightPawX = 10
+            p.rightPawY = 2.0
+        }
+
+        return p
+    }
 }
 
 // MARK: - Observable State Store
@@ -115,6 +490,7 @@ final class PetViewModel: ObservableObject {
     @Published var pettedUntil: Date = .distantPast
     @Published var isHovered: Bool = false
 
+    let rig = CatRigAnimator()
     var onConfigChanged: (() -> Void)?
     private var previewTask: Task<Void, Never>?
 
@@ -171,15 +547,17 @@ final class PetViewModel: ObservableObject {
         previewTask?.cancel()
         previewTask = Task { @MainActor in
             let sequence: [(PetAction, UInt64)] = [
-                (.listening, 1_300_000_000),
-                (.thinking, 2_200_000_000),
-                (.reading, 2_200_000_000),
-                (.searching, 2_200_000_000),
-                (.coding, 2_400_000_000),
-                (.runningCmd, 2_200_000_000),
-                (.delegating, 2_000_000_000),
-                (.responding, 1_800_000_000),
-                (.done, 2_400_000_000),
+                (.listening, 1_600_000_000),
+                (.thinking, 2_500_000_000),
+                (.reading, 2_500_000_000),
+                (.searching, 2_500_000_000),
+                (.waitingApproval, 3_000_000_000),
+                (.runningCmd, 2_500_000_000),
+                (.coding, 2_600_000_000),
+                (.delegating, 2_400_000_000),
+                (.responding, 2_000_000_000),
+                (.done, 2_600_000_000),
+                (.sleeping, 3_000_000_000),
                 (.idle, 100_000_000),
             ]
             for (nextAction, ns) in sequence {
@@ -219,26 +597,34 @@ struct CyberCatRootView: View {
                     ActionPillView(
                         caption: activeCaption,
                         symbol: vm.isPetted ? "heart.fill" : vm.action.badgeSymbol,
-                        accent: pillAccent
+                        accent: pillAccent,
+                        isAttention: vm.action == .waitingApproval && !vm.isPetted
                     )
-                    .transition(.scale(scale: 0.86, anchor: .bottom).combined(with: .opacity))
+                    .id(activeCaption)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.84, anchor: .bottom).combined(with: .opacity),
+                        removal: .scale(scale: 0.90, anchor: .bottom).combined(with: .opacity)
+                    ))
                 }
             }
-            .frame(height: 36, alignment: .bottom)
-            .animation(.spring(response: 0.28, dampingFraction: 0.78), value: shouldShowPill)
-            .animation(.easeInOut(duration: 0.18), value: activeCaption)
+            .frame(height: 38, alignment: .bottom)
+            .animation(.spring(response: 0.36, dampingFraction: 0.76), value: activeCaption)
+            .animation(.spring(response: 0.36, dampingFraction: 0.76), value: shouldShowPill)
 
             TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let _ = vm.rig.step(now: t, action: vm.action, isPetted: vm.isPetted)
                 CyberCatCanvas(
-                    time: timeline.date.timeIntervalSinceReferenceDate,
+                    time: t,
                     action: vm.action,
+                    rig: vm.rig,
                     isPetted: vm.isPetted,
                     isHovered: vm.isHovered
                 )
             }
-            .frame(width: 176, height: 146)
+            .frame(width: 196, height: 156)
         }
-        .frame(width: 210, height: 192)
+        .frame(width: 222, height: 204)
         .scaleEffect(vm.scale)
         .onHover { hovering in
             vm.isHovered = hovering
@@ -250,6 +636,7 @@ struct ActionPillView: View {
     let caption: String
     let symbol: String
     let accent: Color
+    let isAttention: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -263,23 +650,23 @@ struct ActionPillView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 12)
             .padding(.vertical, 5.5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.90))
+                    .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.92))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .stroke(accent.opacity(0.78), lineWidth: 1.2)
+                    .stroke(accent.opacity(isAttention ? 0.95 : 0.76), lineWidth: isAttention ? 1.6 : 1.2)
             )
-            .shadow(color: accent.opacity(0.28), radius: 7, x: 0, y: 2)
+            .shadow(color: accent.opacity(isAttention ? 0.48 : 0.26), radius: isAttention ? 10 : 7, x: 0, y: 2)
 
             BubblePointer()
-                .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.90))
+                .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.92))
                 .overlay(
                     BubblePointer()
-                        .stroke(accent.opacity(0.78), lineWidth: 1.0)
+                        .stroke(accent.opacity(0.76), lineWidth: 1.0)
                 )
                 .frame(width: 10, height: 5)
                 .offset(y: -1)
@@ -298,42 +685,19 @@ struct BubblePointer: Shape {
     }
 }
 
-// MARK: - Procedural 60fps Cyber Cat Renderer
+// MARK: - Procedural 60fps Interpolated Cyber Cat Renderer
 
 struct CyberCatCanvas: View {
     let time: TimeInterval
     let action: PetAction
+    let rig: CatRigAnimator
     let isPetted: Bool
     let isHovered: Bool
 
     var body: some View {
         Canvas { ctx, size in
-            let cx = size.width * 0.5
-            let baseY = size.height * 0.84
-
-            let breathe = sin(time * (action == .sleeping ? 1.5 : 3.2)) * (action == .sleeping ? 1.4 : 2.0)
-            let hop: CGFloat = {
-                if action == .done { return -abs(sin(time * 7.5)) * 11.0 }
-                if action == .error { return -abs(sin(time * 14.0)) * 4.0 }
-                if isPetted { return -abs(sin(time * 8.0)) * 4.5 }
-                if action == .responding { return -abs(sin(time * 6.0)) * 3.5 }
-                return 0
-            }()
-
-            let headTiltDegrees: Double = {
-                if isPetted { return sin(time * 9.0) * 8.0 }
-                switch action {
-                case .thinking: return sin(time * 2.4) * 10.5
-                case .listening: return -6.5 + sin(time * 3.0) * 2.0
-                case .reading: return 4.5 + sin(time * 1.8) * 3.0
-                case .searching: return sin(time * 3.6) * 7.0
-                case .coding, .runningCmd: return sin(time * 14.0) * 2.8
-                case .delegating, .usingTool: return sin(time * 4.5) * 4.5
-                case .error: return sin(time * 22.0) * 6.5
-                case .sleeping: return 9.0
-                default: return sin(time * 1.4) * 2.0
-                }
-            }()
+            let cx = size.width * 0.5 + rig.bodyX
+            let baseY = size.height * 0.83
 
             let furDark = Color(red: 0.11, green: 0.14, blue: 0.24)
             let furMid = Color(red: 0.16, green: 0.20, blue: 0.33)
@@ -343,109 +707,145 @@ struct CyberCatCanvas: View {
             let neonViolet = Color(red: 0.65, green: 0.55, blue: 0.98)
             let neonEmerald = Color(red: 0.22, green: 0.88, blue: 0.58)
             let neonGold = Color(red: 0.99, green: 0.84, blue: 0.24)
+            let neonOrange = Color(red: 0.99, green: 0.58, blue: 0.18)
             let neonAmber = Color(red: 0.98, green: 0.64, blue: 0.26)
-            let stateGlow = isPetted ? neonPink : action.accentColor
+            let stateGlow = rig.glowColor
 
-            // 1. Soft Neon Ground Shadow
-            let shadowScale = max(0.72, 1.0 + hop / 40.0)
-            let shadowRect = CGRect(
-                x: cx - 44 * shadowScale,
-                y: baseY + 6,
-                width: 88 * shadowScale,
-                height: 14 * shadowScale
-            )
+            // Squash & stretch transition bounce
+            let pulse = rig.transitionPulse
+            let squashX = rig.bodyScaleX * (1.0 + 0.09 * sin(pulse * .pi))
+            let squashY = rig.bodyScaleY * (1.0 - 0.08 * sin(pulse * .pi))
+
+            // 1. Soft Neon Ground Shadow (smoothly scales with hop & loaf width)
+            let liftFactor = max(0.68, 1.0 + rig.bodyY / 42.0)
+            let shadowW = 88.0 * liftFactor * max(1.0, squashX * 0.98)
+            let shadowH = 14.0 * liftFactor
+            let shadowRect = CGRect(x: cx - shadowW * 0.5, y: baseY + 5, width: shadowW, height: shadowH)
             ctx.fill(Path(ellipseIn: shadowRect), with: .color(Color.black.opacity(0.32)))
-            ctx.stroke(Path(ellipseIn: shadowRect), with: .color(stateGlow.opacity(isHovered ? 0.55 : 0.28)), lineWidth: 1.4)
+            ctx.stroke(Path(ellipseIn: shadowRect), with: .color(stateGlow.opacity(isHovered ? 0.58 : 0.30)), lineWidth: 1.4)
+
+            // Extra pulsing attention ripple under cat when waiting for user approval
+            let approvalW = rig.propWeight[.approvalShield] ?? 0
+            if approvalW > 0.01 {
+                let ringPhase = time.truncatingRemainder(dividingBy: 1.5) / 1.5
+                let rw = 84.0 + ringPhase * 42.0
+                let rh = 14.0 + ringPhase * 9.0
+                let ringRect = CGRect(x: cx - rw * 0.5, y: baseY + 12 - rh * 0.5, width: rw, height: rh)
+                ctx.stroke(
+                    Path(ellipseIn: ringRect),
+                    with: .color(neonOrange.opacity((1.0 - ringPhase) * 0.65 * approvalW)),
+                    lineWidth: 1.8
+                )
+            }
 
             // 2. Animated Cyber Tail
             let tailSpeed: Double = {
-                if isPetted || action == .done { return 8.0 }
-                if action == .coding || action == .runningCmd { return 10.5 }
-                if action == .searching || action == .delegating { return 6.0 }
-                if action == .sleeping { return 1.1 }
-                return 2.8
+                if isPetted || action == .done { return 8.2 }
+                if action == .waitingApproval { return 6.8 }
+                if action == .coding || action == .runningCmd { return 9.5 }
+                if action == .sleeping { return 1.0 }
+                return 2.6
             }()
-            let tailSwing = CGFloat(sin(time * tailSpeed)) * (action == .sleeping ? 4.0 : 11.0)
+            let tailAmp: Double = action == .sleeping ? 3.5 : (action == .waitingApproval ? 13.0 : 10.5)
+            let tailSwing = CGFloat(sin(time * tailSpeed) * tailAmp)
+            let tailStartY = baseY - 12 + rig.bodyY * 0.75
+            let tailTipY = baseY - (action == .sleeping ? 24 : 46) + rig.bodyY * 0.6
             var tailPath = Path()
-            let tailStart = CGPoint(x: cx + 26, y: baseY - 12 + hop)
-            let tailTip = CGPoint(x: cx + 52 + tailSwing, y: baseY - 46 + hop + breathe * 0.5)
+            let tailStart = CGPoint(x: cx + 25 * squashX, y: tailStartY)
+            let tailTip = CGPoint(x: cx + 52 + tailSwing, y: tailTipY)
             tailPath.move(to: tailStart)
             tailPath.addCurve(
                 to: tailTip,
-                control1: CGPoint(x: cx + 50, y: baseY - 10 + hop),
-                control2: CGPoint(x: cx + 56 + tailSwing * 0.6, y: baseY - 28 + hop)
+                control1: CGPoint(x: cx + 49, y: tailStartY + 2),
+                control2: CGPoint(x: cx + 56 + tailSwing * 0.55, y: (tailStartY + tailTipY) * 0.5)
             )
             ctx.stroke(tailPath, with: .color(outline), style: StrokeStyle(lineWidth: 11, lineCap: .round))
             ctx.stroke(tailPath, with: .color(furDark), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
             ctx.fill(Path(ellipseIn: CGRect(x: tailTip.x - 4.5, y: tailTip.y - 4.5, width: 9, height: 9)), with: .color(stateGlow))
 
-            // 3. Sitting Cat Body
-            let bodyY = baseY - 34 + hop + breathe * 0.45
-            let bodyRect = CGRect(x: cx - 31, y: bodyY - 10, width: 62, height: 48)
-            let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 24)
-            ctx.fill(bodyPath, with: .color(furDark))
-            ctx.stroke(bodyPath, with: .color(outline), lineWidth: 2.2)
+            // 3. Body Group (with smooth squash-stretch & lean!)
+            let bodyAnchorY = baseY - 10 + rig.bodyY
+            ctx.drawLayer { bodyCtx in
+                bodyCtx.translateBy(x: cx, y: bodyAnchorY)
+                bodyCtx.rotate(by: Angle(degrees: rig.bodyTilt))
+                bodyCtx.scaleBy(x: squashX, y: squashY)
 
-            let bellyRect = CGRect(x: cx - 17, y: bodyY + 2, width: 34, height: 28)
-            ctx.fill(Path(roundedRect: bellyRect, cornerRadius: 14), with: .color(furMid))
+                let bodyRect = CGRect(x: -31, y: -34, width: 62, height: 48)
+                let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 24)
+                bodyCtx.fill(bodyPath, with: .color(furDark))
+                bodyCtx.stroke(bodyPath, with: .color(outline), lineWidth: 2.2)
 
-            // Glowing Cyber Chest Core
-            let corePulse = 0.72 + 0.28 * sin(time * 4.5)
-            var corePath = Path()
-            let coreY = bodyY + 15
-            corePath.move(to: CGPoint(x: cx, y: coreY - 6))
-            corePath.addLine(to: CGPoint(x: cx + 6, y: coreY))
-            corePath.addLine(to: CGPoint(x: cx, y: coreY + 6))
-            corePath.addLine(to: CGPoint(x: cx - 6, y: coreY))
-            corePath.closeSubpath()
-            ctx.fill(corePath, with: .color(stateGlow.opacity(corePulse)))
+                let bellyRect = CGRect(x: -17, y: -22, width: 34, height: 28)
+                bodyCtx.fill(Path(roundedRect: bellyRect, cornerRadius: 14), with: .color(furMid))
 
-            // Cyber Collar
-            let collarRect = CGRect(x: cx - 23, y: bodyY - 8, width: 46, height: 7)
-            ctx.fill(Path(roundedRect: collarRect, cornerRadius: 3.5), with: .color(neonViolet.opacity(0.85)))
-            ctx.fill(Path(ellipseIn: CGRect(x: cx - 4, y: bodyY - 4, width: 8, height: 8)), with: .color(stateGlow))
+                // Glowing Cyber Chest Core
+                let corePulse = 0.70 + 0.30 * sin(time * 4.2)
+                var corePath = Path()
+                corePath.move(to: CGPoint(x: 0, y: -15))
+                corePath.addLine(to: CGPoint(x: 6, y: -9))
+                corePath.addLine(to: CGPoint(x: 0, y: -3))
+                corePath.addLine(to: CGPoint(x: -6, y: -9))
+                corePath.closeSubpath()
+                bodyCtx.fill(corePath, with: .color(stateGlow.opacity(corePulse)))
 
-            // 4. Head Group
-            let headCenter = CGPoint(x: cx, y: bodyY - 26 + breathe * 0.5)
+                // Cyber Collar
+                let collarRect = CGRect(x: -23, y: -32, width: 46, height: 7)
+                bodyCtx.fill(Path(roundedRect: collarRect, cornerRadius: 3.5), with: .color(neonViolet.opacity(0.85)))
+                bodyCtx.fill(Path(ellipseIn: CGRect(x: -4, y: -28, width: 8, height: 8)), with: .color(stateGlow))
+            }
+
+            // 4. Head Group (smoothly tracked + independently articulated ears!)
+            let headCenter = CGPoint(
+                x: cx + rig.headX,
+                y: baseY - 60 + rig.bodyY * 0.72 + rig.headY
+            )
             ctx.drawLayer { headCtx in
                 headCtx.translateBy(x: headCenter.x, y: headCenter.y)
-                headCtx.rotate(by: Angle(degrees: headTiltDegrees))
+                headCtx.rotate(by: Angle(degrees: rig.headTilt))
 
-                let leftEarTwitch: CGFloat = (sin(time * 2.1) > 0.94 && action != .sleeping) ? -4.0 : 0.0
-                let rightEarTwitch: CGFloat = (sin(time * 1.7 + 1.4) > 0.95 && action != .sleeping) ? 4.0 : 0.0
-                let earDroop: CGFloat = action == .sleeping ? 5.0 : (action == .error ? 4.0 : 0.0)
+                // Occasional micro ear twitch when awake
+                let twitchL: Double = (sin(time * 2.1) > 0.95 && action != .sleeping) ? -7.0 : 0.0
+                let twitchR: Double = (sin(time * 1.7 + 1.4) > 0.95 && action != .sleeping) ? 7.0 : 0.0
 
-                // Left Ear
-                var leftEar = Path()
-                leftEar.move(to: CGPoint(x: -28, y: -10))
-                leftEar.addLine(to: CGPoint(x: -33 + leftEarTwitch, y: -42 + earDroop))
-                leftEar.addLine(to: CGPoint(x: -8, y: -24))
-                leftEar.closeSubpath()
-                headCtx.fill(leftEar, with: .color(furDark))
-                headCtx.stroke(leftEar, with: .color(outline), lineWidth: 2.2)
+                // Left Ear (articulated pivot at ear base)
+                headCtx.drawLayer { eCtx in
+                    eCtx.translateBy(x: -20, y: -18)
+                    eCtx.rotate(by: Angle(degrees: rig.earLeftDeg + twitchL))
+                    var leftEar = Path()
+                    leftEar.move(to: CGPoint(x: -8, y: 8))
+                    leftEar.addLine(to: CGPoint(x: -13, y: -24))
+                    leftEar.addLine(to: CGPoint(x: 12, y: -6))
+                    leftEar.closeSubpath()
+                    eCtx.fill(leftEar, with: .color(furDark))
+                    eCtx.stroke(leftEar, with: .color(outline), lineWidth: 2.2)
 
-                var leftInner = Path()
-                leftInner.move(to: CGPoint(x: -25, y: -14))
-                leftInner.addLine(to: CGPoint(x: -29 + leftEarTwitch * 0.7, y: -34 + earDroop))
-                leftInner.addLine(to: CGPoint(x: -13, y: -23))
-                leftInner.closeSubpath()
-                headCtx.fill(leftInner, with: .color(stateGlow.opacity(0.78)))
+                    var leftInner = Path()
+                    leftInner.move(to: CGPoint(x: -5, y: 4))
+                    leftInner.addLine(to: CGPoint(x: -9, y: -16))
+                    leftInner.addLine(to: CGPoint(x: 7, y: -5))
+                    leftInner.closeSubpath()
+                    eCtx.fill(leftInner, with: .color(stateGlow.opacity(0.78)))
+                }
 
-                // Right Ear
-                var rightEar = Path()
-                rightEar.move(to: CGPoint(x: 28, y: -10))
-                rightEar.addLine(to: CGPoint(x: 33 + rightEarTwitch, y: -42 + earDroop))
-                rightEar.addLine(to: CGPoint(x: 8, y: -24))
-                rightEar.closeSubpath()
-                headCtx.fill(rightEar, with: .color(furDark))
-                headCtx.stroke(rightEar, with: .color(outline), lineWidth: 2.2)
+                // Right Ear (articulated pivot at ear base)
+                headCtx.drawLayer { eCtx in
+                    eCtx.translateBy(x: 20, y: -18)
+                    eCtx.rotate(by: Angle(degrees: rig.earRightDeg + twitchR))
+                    var rightEar = Path()
+                    rightEar.move(to: CGPoint(x: 8, y: 8))
+                    rightEar.addLine(to: CGPoint(x: 13, y: -24))
+                    rightEar.addLine(to: CGPoint(x: -12, y: -6))
+                    rightEar.closeSubpath()
+                    eCtx.fill(rightEar, with: .color(furDark))
+                    eCtx.stroke(rightEar, with: .color(outline), lineWidth: 2.2)
 
-                var rightInner = Path()
-                rightInner.move(to: CGPoint(x: 25, y: -14))
-                rightInner.addLine(to: CGPoint(x: 29 + rightEarTwitch * 0.7, y: -34 + earDroop))
-                rightInner.addLine(to: CGPoint(x: 13, y: -23))
-                rightInner.closeSubpath()
-                headCtx.fill(rightInner, with: .color(stateGlow.opacity(0.78)))
+                    var rightInner = Path()
+                    rightInner.move(to: CGPoint(x: 5, y: 4))
+                    rightInner.addLine(to: CGPoint(x: 9, y: -16))
+                    rightInner.addLine(to: CGPoint(x: -7, y: -5))
+                    rightInner.closeSubpath()
+                    eCtx.fill(rightInner, with: .color(stateGlow.opacity(0.78)))
+                }
 
                 // Head Rounded Silhouette
                 let headRect = CGRect(x: -35, y: -28, width: 70, height: 54)
@@ -453,19 +853,29 @@ struct CyberCatCanvas: View {
                 headCtx.fill(headPath, with: .color(furMid))
                 headCtx.stroke(headPath, with: .color(outline), lineWidth: 2.2)
 
-                // Cyber forehead stripe
-                headCtx.fill(Path(roundedRect: CGRect(x: -8, y: -24, width: 16, height: 3.5), cornerRadius: 2), with: .color(stateGlow.opacity(0.88)))
+                // Cyber forehead pixel stripe
+                headCtx.fill(Path(roundedRect: CGRect(x: -8, y: -24, width: 16, height: 3.5), cornerRadius: 2), with: .color(stateGlow.opacity(0.90)))
 
                 // Visor Glass Frame
                 let visorRect = CGRect(x: -27, y: -12, width: 54, height: 22)
                 headCtx.fill(Path(roundedRect: visorRect, cornerRadius: 10), with: .color(Color(red: 0.05, green: 0.08, blue: 0.16)))
-                headCtx.stroke(Path(roundedRect: visorRect, cornerRadius: 10), with: .color(stateGlow.opacity(0.48)), lineWidth: 1.1)
+                headCtx.stroke(Path(roundedRect: visorRect, cornerRadius: 10), with: .color(stateGlow.opacity(0.50)), lineWidth: 1.1)
+
+                // Subtle terminal scanline glow inside visor during running_cmd
+                let termW = rig.propWeight[.terminal] ?? 0
+                if termW > 0.02 {
+                    let scanY = -10.0 + (time * 26.0).truncatingRemainder(dividingBy: 18.0)
+                    headCtx.fill(
+                        Path(roundedRect: CGRect(x: -25, y: scanY, width: 50, height: 2.0), cornerRadius: 1),
+                        with: .color(neonEmerald.opacity(0.32 * termW))
+                    )
+                }
 
                 // Eyes
-                drawEyes(in: &headCtx, action: action, isPetted: isPetted, time: time, glow: stateGlow, neonCyan: neonCyan, neonGold: neonGold)
+                drawEyes(in: &headCtx, action: action, isPetted: isPetted, time: time, glow: stateGlow, neonCyan: neonCyan, neonGold: neonGold, neonOrange: neonOrange)
 
                 // Whiskers
-                let whiskerColor = neonCyan.opacity(0.65)
+                let whiskerColor = stateGlow.opacity(0.60)
                 for side in [-1.0, 1.0] {
                     let s = CGFloat(side)
                     var w1 = Path()
@@ -480,9 +890,20 @@ struct CyberCatCanvas: View {
                 }
 
                 // Cheek blush
-                let blushAlpha = (isPetted || action == .done) ? 0.65 : 0.30
+                let blushAlpha = (isPetted || action == .done || action == .waitingApproval) ? 0.65 : 0.30
                 headCtx.fill(Path(ellipseIn: CGRect(x: -27, y: 9, width: 9, height: 5)), with: .color(neonPink.opacity(blushAlpha)))
                 headCtx.fill(Path(ellipseIn: CGRect(x: 18, y: 9, width: 9, height: 5)), with: .color(neonPink.opacity(blushAlpha)))
+
+                // Animated sweat drop on error
+                let errW = rig.propWeight[.errorBadge] ?? 0
+                if errW > 0.05 {
+                    let dropY = -16.0 + (time * 14.0).truncatingRemainder(dividingBy: 12.0)
+                    var drop = Path()
+                    drop.move(to: CGPoint(x: 26, y: dropY - 4))
+                    drop.addQuadCurve(to: CGPoint(x: 26, y: dropY + 4), control: CGPoint(x: 30, y: dropY + 2))
+                    drop.addQuadCurve(to: CGPoint(x: 26, y: dropY - 4), control: CGPoint(x: 22, y: dropY + 2))
+                    headCtx.fill(drop, with: .color(neonCyan.opacity(0.85 * errW)))
+                }
 
                 // Nose & Mouth
                 var nose = Path()
@@ -494,8 +915,11 @@ struct CyberCatCanvas: View {
 
                 var mouth = Path()
                 if action == .responding {
-                    let open = CGFloat(abs(sin(time * 12.0))) * 4.5 + 1.5
+                    let open = CGFloat(abs(sin(time * 11.0))) * 4.5 + 1.5
                     headCtx.fill(Path(ellipseIn: CGRect(x: -4, y: 12, width: 8, height: open)), with: .color(neonPink.opacity(0.85)))
+                } else if action == .waitingApproval {
+                    // Cute hopeful tiny "o" / smile
+                    headCtx.fill(Path(ellipseIn: CGRect(x: -3.2, y: 13, width: 6.4, height: 4.2)), with: .color(neonPink.opacity(0.82)))
                 } else if action == .error {
                     mouth.move(to: CGPoint(x: -5, y: 16))
                     mouth.addQuadCurve(to: CGPoint(x: 5, y: 16), control: CGPoint(x: 0, y: 12))
@@ -508,64 +932,78 @@ struct CyberCatCanvas: View {
                 }
             }
 
-            // 5. Action-Specific Paws & Props
-            if isPetted {
-                drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                drawFloatingHearts(in: &ctx, cx: cx, topY: headCenter.y - 34, time: time, color: neonPink)
-            } else {
-                switch action {
-                case .coding:
-                    drawCyberKeyboardAndTypingPaws(
-                        in: &ctx, cx: cx, baseY: baseY + hop, time: time,
-                        furMid: furMid, outline: outline,
-                        primary: neonCyan, secondary: neonViolet, accent: neonPink, isTerminal: false
-                    )
-                case .runningCmd:
-                    drawCyberKeyboardAndTypingPaws(
-                        in: &ctx, cx: cx, baseY: baseY + hop, time: time,
-                        furMid: furMid, outline: outline,
-                        primary: neonEmerald, secondary: neonCyan, accent: neonGold, isTerminal: true
-                    )
-                case .reading:
-                    drawReadingHoloDoc(
-                        in: &ctx, cx: cx, baseY: baseY + hop, time: time,
-                        furMid: furMid, outline: outline, cyan: neonCyan
-                    )
-                case .searching:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawSearchRadar(in: &ctx, cx: cx - 42, cy: headCenter.y - 4, time: time, teal: Color(red: 0.20, green: 0.86, blue: 0.82))
-                case .delegating:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawHoloMiniDrone(in: &ctx, cx: cx - 48, cy: headCenter.y - 16, time: time, pink: neonPink, cyan: neonCyan)
-                case .usingTool:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawSpinningGear(in: &ctx, cx: cx + 40, cy: headCenter.y - 26, time: time, amber: neonAmber)
-                case .thinking:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawThinkingLightbulb(in: &ctx, cx: cx + 38, topY: headCenter.y - 28, time: time, gold: neonGold, cyan: neonCyan)
-                case .done:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawCelebrationSparkles(in: &ctx, cx: cx, topY: headCenter.y - 18, time: time, cyan: neonCyan, gold: neonGold)
-                case .sleeping:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawSleepingZzz(in: &ctx, cx: cx + 32, topY: headCenter.y - 26, time: time, color: neonCyan.opacity(0.85))
-                case .error:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawErrorAlert(in: &ctx, cx: cx + 38, topY: headCenter.y - 26, time: time)
-                case .listening:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawListeningPulse(in: &ctx, cx: cx, cy: headCenter.y - 22, time: time, cyan: neonCyan)
-                case .responding:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                    drawRespondingSparkles(in: &ctx, cx: cx + 40, cy: headCenter.y - 12, time: time, color: neonEmerald)
-                case .idle:
-                    drawRestingPaws(in: &ctx, cx: cx, baseY: baseY + hop, furMid: furMid, outline: outline)
-                }
+            // 5. Foreground Desk Props (smoothly cross-faded!)
+            let kbW = rig.propWeight[.keyboard] ?? 0
+            if kbW > 0.01 {
+                drawDeckProp(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.4, time: time, weight: kbW,
+                             primary: neonCyan, secondary: neonViolet, accent: neonPink, isTerminal: false)
+            }
+            let termWeight = rig.propWeight[.terminal] ?? 0
+            if termWeight > 0.01 {
+                drawDeckProp(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.4, time: time, weight: termWeight,
+                             primary: neonEmerald, secondary: neonCyan, accent: neonGold, isTerminal: true)
+            }
+            let bookW = rig.propWeight[.holoBook] ?? 0
+            if bookW > 0.01 {
+                drawReadingHoloDoc(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.5, time: time, weight: bookW, cyan: neonCyan)
+            }
+
+            // 6. Smoothly Articulated Paws (always smoothly glide between every posture!)
+            let pawOriginY = baseY + rig.bodyY * 0.65
+            let lp = CGRect(x: cx + rig.leftPawX - 7.5, y: pawOriginY + rig.leftPawY - 5.5, width: 15, height: 11)
+            let rp = CGRect(x: cx + rig.rightPawX - 7.5, y: pawOriginY + rig.rightPawY - 5.5, width: 15, height: 11)
+            ctx.fill(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(furMid))
+            ctx.stroke(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
+            ctx.fill(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(furMid))
+            ctx.stroke(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
+            // Tiny glowing paw pads when raised high (begging / cheering / thinking)!
+            if rig.leftPawY < -18 {
+                ctx.fill(Path(ellipseIn: CGRect(x: lp.midX - 2.5, y: lp.midY - 2, width: 5, height: 4)), with: .color(neonPink.opacity(0.75)))
+            }
+            if rig.rightPawY < -18 {
+                ctx.fill(Path(ellipseIn: CGRect(x: rp.midX - 2.5, y: rp.midY - 2, width: 5, height: 4)), with: .color(neonPink.opacity(0.75)))
+            }
+
+            // 7. Floating Overlay Props (smoothly cross-faded & scaled!)
+            if let w = rig.propWeight[.approvalShield], w > 0.01 {
+                drawApprovalShieldBadge(in: &ctx, cx: cx + 48, cy: headCenter.y - 16, time: time, weight: w, orange: neonOrange, gold: neonGold)
+            }
+            if let w = rig.propWeight[.lightbulb], w > 0.01 {
+                drawThinkingLightbulb(in: &ctx, cx: cx + 44, topY: headCenter.y - 26, time: time, weight: w, gold: neonGold, cyan: neonCyan)
+            }
+            if let w = rig.propWeight[.radarGlass], w > 0.01 {
+                let glassX = cx + rig.leftPawX - 10
+                let glassY = pawOriginY + rig.leftPawY - 12
+                drawSearchRadar(in: &ctx, cx: glassX, cy: glassY, time: time, weight: w, teal: Color(red: 0.20, green: 0.86, blue: 0.82))
+            }
+            if let w = rig.propWeight[.miniDrones], w > 0.01 {
+                drawOrbitingMiniDrones(in: &ctx, cx: cx, cy: headCenter.y - 8, time: time, weight: w, pink: neonPink, cyan: neonCyan)
+            }
+            if let w = rig.propWeight[.gears], w > 0.01 {
+                drawInterlockingGears(in: &ctx, cx: cx + 46, cy: headCenter.y - 22, time: time, weight: w, amber: neonAmber, cyan: neonCyan)
+            }
+            if let w = rig.propWeight[.chatBubbles], w > 0.01 {
+                drawRespondingBubbles(in: &ctx, cx: cx + 44, cy: headCenter.y - 12, time: time, weight: w, color: neonEmerald)
+            }
+            if let w = rig.propWeight[.sparkles], w > 0.01 {
+                drawCelebrationSparkles(in: &ctx, cx: cx, topY: headCenter.y - 18, time: time, weight: w, cyan: neonCyan, gold: neonGold)
+            }
+            if let w = rig.propWeight[.hearts], w > 0.01 {
+                drawFloatingHearts(in: &ctx, cx: cx, topY: headCenter.y - 34, time: time, weight: w, color: neonPink)
+            }
+            if let w = rig.propWeight[.zzz], w > 0.01 {
+                drawSleepingZzz(in: &ctx, cx: cx + 30, topY: headCenter.y - 20, time: time, weight: w, color: neonCyan.opacity(0.88))
+            }
+            if let w = rig.propWeight[.errorBadge], w > 0.01 {
+                drawErrorAlert(in: &ctx, cx: cx + 44, topY: headCenter.y - 24, time: time, weight: w)
+            }
+            if let w = rig.propWeight[.sonarRing], w > 0.01 {
+                drawListeningPulse(in: &ctx, cx: cx, cy: headCenter.y - 20, time: time, weight: w, cyan: neonCyan)
             }
         }
     }
 
-    // MARK: - Eyes Helper
+    // MARK: - Eyes
 
     private func drawEyes(
         in ctx: inout GraphicsContext,
@@ -574,7 +1012,8 @@ struct CyberCatCanvas: View {
         time: TimeInterval,
         glow: Color,
         neonCyan: Color,
-        neonGold: Color
+        neonGold: Color,
+        neonOrange: Color
     ) {
         if isPetted || action == .done {
             for x in [-13.0, 13.0] {
@@ -627,6 +1066,19 @@ struct CyberCatCanvas: View {
             return
         }
 
+        if action == .waitingApproval {
+            // Big sparkly hopeful puppy-eyes looking right at the user!
+            let shimmer = 0.8 + 0.2 * sin(time * 8.0)
+            for x in [-13.0, 13.0] {
+                let eyeRect = CGRect(x: x - 6.2, y: -7.5, width: 12.4, height: 13.5)
+                ctx.fill(Path(roundedRect: eyeRect, cornerRadius: 5.5), with: .color(neonOrange))
+                // Big sparkling highlight + tiny second sparkle
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 3.6, y: -5.5, width: 4.8 * shimmer, height: 4.8 * shimmer)), with: .color(.white))
+                ctx.fill(Path(ellipseIn: CGRect(x: x + 1.2, y: 1.0, width: 2.4, height: 2.4)), with: .color(.white.opacity(0.9)))
+            }
+            return
+        }
+
         let blinkCycle = time.truncatingRemainder(dividingBy: 3.8)
         let isBlinking = blinkCycle > 3.65 && action != .listening && action != .reading
 
@@ -635,21 +1087,27 @@ struct CyberCatCanvas: View {
                 var line = Path()
                 line.move(to: CGPoint(x: x - 6, y: -1))
                 line.addLine(to: CGPoint(x: x + 6, y: -1))
-                ctx.stroke(line, with: .color(neonCyan), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                ctx.stroke(line, with: .color(glow), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
             }
             return
         }
 
         let eyeColor = action == .thinking ? neonGold : glow
         let lookX: CGFloat = {
-            if action == .reading { return CGFloat(sin(time * 4.5) * 4.2) }
-            if action == .searching { return CGFloat(sin(time * 3.4) * 3.8) }
-            if action == .thinking { return CGFloat(sin(time * 2.2) * 3.0) }
+            if action == .reading { return CGFloat(sin(time * 4.2) * 4.4) }
+            if action == .searching { return CGFloat(sin(time * 2.3) * 4.5) }
+            if action == .thinking { return CGFloat(sin(time * 1.9) * 3.4) }
+            if action == .idle {
+                let cycle = time.truncatingRemainder(dividingBy: 12.0)
+                if cycle > 3.2 && cycle < 5.6 {
+                    return CGFloat(sin((cycle - 3.2) / 2.4 * .pi) * 3.5)
+                }
+            }
             return 0
         }()
         let lookY: CGFloat = {
-            if action == .reading { return 2.2 }
-            if action == .thinking { return -2.2 }
+            if action == .reading { return 2.4 }
+            if action == .thinking { return -2.4 }
             return 0
         }()
 
@@ -661,96 +1119,74 @@ struct CyberCatCanvas: View {
         }
     }
 
-    // MARK: - Paws & Action Props
+    // MARK: - Smoothly Cross-Faded Props
 
-    private func drawRestingPaws(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        baseY: CGFloat,
-        furMid: Color,
-        outline: Color
-    ) {
-        let leftPaw = CGRect(x: cx - 22, y: baseY - 10, width: 15, height: 11)
-        let rightPaw = CGRect(x: cx + 7, y: baseY - 10, width: 15, height: 11)
-        ctx.fill(Path(roundedRect: leftPaw, cornerRadius: 5.5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: leftPaw, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-        ctx.fill(Path(roundedRect: rightPaw, cornerRadius: 5.5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: rightPaw, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-    }
-
-    private func drawCyberKeyboardAndTypingPaws(
+    private func drawDeckProp(
         in ctx: inout GraphicsContext,
         cx: CGFloat,
         baseY: CGFloat,
         time: TimeInterval,
-        furMid: Color,
-        outline: Color,
+        weight: Double,
         primary: Color,
         secondary: Color,
         accent: Color,
         isTerminal: Bool
     ) {
-        let kbRect = CGRect(x: cx - 37, y: baseY - 13, width: 74, height: 19)
-        let kbPath = Path(roundedRect: kbRect, cornerRadius: 5)
-        ctx.fill(kbPath, with: .color(Color(red: 0.04, green: 0.09, blue: 0.18).opacity(0.94)))
-        ctx.stroke(kbPath, with: .color(primary), lineWidth: 1.5)
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let scale = 0.78 + 0.22 * weight
+            layer.translateBy(x: cx, y: baseY - 3)
+            layer.scaleBy(x: scale, y: scale)
 
-        if isTerminal {
-            // Terminal prompt ">_" on mini holographic deck
-            let prompt = Text(">_")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(primary)
-            ctx.draw(prompt, at: CGPoint(x: cx - 20, y: baseY - 3.5))
+            let kbRect = CGRect(x: -38, y: -10, width: 76, height: 20)
+            let kbPath = Path(roundedRect: kbRect, cornerRadius: 5)
+            layer.fill(kbPath, with: .color(Color(red: 0.04, green: 0.09, blue: 0.18).opacity(0.94)))
+            layer.stroke(kbPath, with: .color(primary), lineWidth: 1.5)
 
-            // Animated command bars
-            let activeBar = Int(time * 10.0) % 3
-            for i in 0..<3 {
-                let w: CGFloat = i == activeBar ? 26 : 16
-                ctx.fill(
-                    Path(roundedRect: CGRect(x: cx - 4, y: baseY - 9 + CGFloat(i) * 4.5, width: w, height: 2.5), cornerRadius: 1),
-                    with: .color(i == activeBar ? primary : secondary.opacity(0.5))
-                )
-            }
-        } else {
-            let activeKey = Int(time * 18.0) % 10
-            for row in 0..<2 {
-                for col in 0..<5 {
-                    let idx = row * 5 + col
-                    let kx = cx - 31 + CGFloat(col) * 12.5
-                    let ky = baseY - 9 + CGFloat(row) * 6.5
-                    let keyColor: Color = (idx == activeKey || (idx + 3) % 10 == activeKey)
-                        ? accent
-                        : secondary.opacity(0.55)
-                    ctx.fill(
-                        Path(roundedRect: CGRect(x: kx, y: ky, width: 9.5, height: 4), cornerRadius: 1.2),
-                        with: .color(keyColor)
+            if isTerminal {
+                let prompt = Text(">_")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(primary)
+                layer.draw(prompt, at: CGPoint(x: -20, y: 0))
+
+                let activeBar = Int(time * 9.0) % 3
+                for i in 0..<3 {
+                    let w: CGFloat = i == activeBar ? 28 : 16
+                    layer.fill(
+                        Path(roundedRect: CGRect(x: -4, y: -6 + CGFloat(i) * 4.8, width: w, height: 2.5), cornerRadius: 1),
+                        with: .color(i == activeBar ? primary : secondary.opacity(0.5))
                     )
                 }
+            } else {
+                let activeKey = Int(time * 16.0) % 10
+                for row in 0..<2 {
+                    for col in 0..<5 {
+                        let idx = row * 5 + col
+                        let kx = -32 + CGFloat(col) * 13.0
+                        let ky = -6 + CGFloat(row) * 7.0
+                        let keyColor: Color = (idx == activeKey || (idx + 3) % 10 == activeKey)
+                            ? accent
+                            : secondary.opacity(0.55)
+                        layer.fill(
+                            Path(roundedRect: CGRect(x: kx, y: ky, width: 9.8, height: 4.2), cornerRadius: 1.2),
+                            with: .color(keyColor)
+                        )
+                    }
+                }
             }
-        }
 
-        // Rapid alternating paws hammering the deck
-        let tap = sin(time * 28.0)
-        let leftLift: CGFloat = tap > 0 ? -7.5 : 0.0
-        let rightLift: CGFloat = tap <= 0 ? -7.5 : 0.0
-
-        let leftPaw = CGRect(x: cx - 24, y: baseY - 16 + leftLift, width: 15, height: 11)
-        let rightPaw = CGRect(x: cx + 9, y: baseY - 16 + rightLift, width: 15, height: 11)
-        ctx.fill(Path(roundedRect: leftPaw, cornerRadius: 5.5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: leftPaw, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-        ctx.fill(Path(roundedRect: rightPaw, cornerRadius: 5.5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: rightPaw, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-
-        // Flying cyber sparks
-        for i in 0..<4 {
-            let phase = (time * 2.6 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1.0)
-            let sx = cx + CGFloat(sin(Double(i) * 2.1 + time * 4.0) * 28.0)
-            let sy = baseY - 14 - CGFloat(phase) * 28.0
-            let alpha = 1.0 - phase
-            ctx.fill(
-                Path(roundedRect: CGRect(x: sx - 2, y: sy - 2, width: 4, height: 4), cornerRadius: 1),
-                with: .color((i % 2 == 0 ? primary : accent).opacity(alpha))
-            )
+            // Flying cyber code glyphs / sparks
+            let glyphs = isTerminal ? ["$", "0", "1", ">"] : ["<", "/", "{", "}"]
+            for i in 0..<4 {
+                let phase = (time * 2.1 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1.0)
+                let sx = CGFloat(sin(Double(i) * 2.1 + time * 3.0) * 30.0)
+                let sy = -12 - CGFloat(phase) * 30.0
+                let alpha = (1.0 - phase) * 0.9
+                let glyph = Text(glyphs[i])
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle((i % 2 == 0 ? primary : accent).opacity(alpha))
+                layer.draw(glyph, at: CGPoint(x: sx, y: sy))
+            }
         }
     }
 
@@ -759,34 +1195,83 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         baseY: CGFloat,
         time: TimeInterval,
-        furMid: Color,
-        outline: Color,
+        weight: Double,
         cyan: Color
     ) {
-        let bob = CGFloat(sin(time * 3.0) * 2.0)
-        let docRect = CGRect(x: cx - 26, y: baseY - 24 + bob, width: 52, height: 28)
-        let docPath = Path(roundedRect: docRect, cornerRadius: 6)
-        ctx.fill(docPath, with: .color(Color(red: 0.05, green: 0.11, blue: 0.22).opacity(0.92)))
-        ctx.stroke(docPath, with: .color(cyan), lineWidth: 1.4)
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let bob = CGFloat(sin(time * 2.8) * 2.0)
+            let scale = 0.8 + 0.2 * weight
+            layer.translateBy(x: cx, y: baseY - 12 + bob)
+            layer.scaleBy(x: scale, y: scale)
 
-        // Document text lines with scanning highlight bar
-        let scanLine = Int(time * 3.2) % 4
-        for row in 0..<4 {
-            let w: CGFloat = row == 3 ? 24 : 36
-            let y = baseY - 19 + bob + CGFloat(row) * 5.2
-            ctx.fill(
-                Path(roundedRect: CGRect(x: cx - 18, y: y, width: w, height: 2.2), cornerRadius: 1),
-                with: .color(row == scanLine ? .white : cyan.opacity(0.55))
-            )
+            let docRect = CGRect(x: -27, y: -15, width: 54, height: 30)
+            let docPath = Path(roundedRect: docRect, cornerRadius: 6)
+            layer.fill(docPath, with: .color(Color(red: 0.05, green: 0.11, blue: 0.22).opacity(0.93)))
+            layer.stroke(docPath, with: .color(cyan), lineWidth: 1.4)
+
+            // Page-flip shimmer pulse every 2.2s
+            let pageCycle = time.truncatingRemainder(dividingBy: 2.2)
+            if pageCycle > 1.85 {
+                let flipFrac = (pageCycle - 1.85) / 0.35
+                let sweepX = -24.0 + flipFrac * 48.0
+                layer.fill(
+                    Path(roundedRect: CGRect(x: sweepX, y: -13, width: 5, height: 26), cornerRadius: 2),
+                    with: .color(.white.opacity(0.45 * sin(flipFrac * .pi)))
+                )
+            }
+
+            let scanLine = Int(time * 3.0) % 4
+            for row in 0..<4 {
+                let w: CGFloat = row == 3 ? 24 : 38
+                let y = -10 + CGFloat(row) * 5.6
+                layer.fill(
+                    Path(roundedRect: CGRect(x: -19, y: y, width: w, height: 2.2), cornerRadius: 1),
+                    with: .color(row == scanLine ? .white : cyan.opacity(0.55))
+                )
+            }
         }
+    }
 
-        // Paws holding sides of the holographic tablet/doc
-        let leftPaw = CGRect(x: cx - 32, y: baseY - 14 + bob, width: 13, height: 10)
-        let rightPaw = CGRect(x: cx + 19, y: baseY - 14 + bob, width: 13, height: 10)
-        ctx.fill(Path(roundedRect: leftPaw, cornerRadius: 5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: leftPaw, cornerRadius: 5), with: .color(outline), lineWidth: 1.6)
-        ctx.fill(Path(roundedRect: rightPaw, cornerRadius: 5), with: .color(furMid))
-        ctx.stroke(Path(roundedRect: rightPaw, cornerRadius: 5), with: .color(outline), lineWidth: 1.6)
+    private func drawApprovalShieldBadge(
+        in ctx: inout GraphicsContext,
+        cx: CGFloat,
+        cy: CGFloat,
+        time: TimeInterval,
+        weight: Double,
+        orange: Color,
+        gold: Color
+    ) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let bob = CGFloat(sin(time * 4.5) * 3.5)
+            let pulse = 0.88 + 0.12 * sin(time * 6.0)
+            let scale = (0.7 + 0.3 * weight) * pulse
+            layer.translateBy(x: cx, y: cy + bob)
+            layer.scaleBy(x: scale, y: scale)
+
+            // Soft warm halo
+            layer.fill(Path(ellipseIn: CGRect(x: -16, y: -16, width: 32, height: 32)), with: .color(orange.opacity(0.24)))
+
+            // Holographic approval shield silhouette
+            var shield = Path()
+            shield.move(to: CGPoint(x: 0, y: -12))
+            shield.addLine(to: CGPoint(x: 10.5, y: -7.5))
+            shield.addLine(to: CGPoint(x: 9, y: 3))
+            shield.addQuadCurve(to: CGPoint(x: 0, y: 12), control: CGPoint(x: 6, y: 10))
+            shield.addQuadCurve(to: CGPoint(x: -9, y: 3), control: CGPoint(x: -6, y: 10))
+            shield.addLine(to: CGPoint(x: -10.5, y: -7.5))
+            shield.closeSubpath()
+
+            layer.fill(shield, with: .color(Color(red: 0.14, green: 0.08, blue: 0.04).opacity(0.92)))
+            layer.stroke(shield, with: .color(orange), lineWidth: 2.0)
+
+            // Question / key icon inside shield
+            let q = Text("?")
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(gold)
+            layer.draw(q, at: CGPoint(x: 0, y: 0))
+        }
     }
 
     private func drawSearchRadar(
@@ -794,86 +1279,101 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         cy: CGFloat,
         time: TimeInterval,
+        weight: Double,
         teal: Color
     ) {
-        let sweepX = cx + CGFloat(sin(time * 3.2) * 5.0)
-        let sweepY = cy + CGFloat(cos(time * 2.5) * 4.0)
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let scale = 0.75 + 0.25 * weight
+            layer.translateBy(x: cx, y: cy)
+            layer.scaleBy(x: scale, y: scale)
 
-        // Pulsing sonar wave
-        let phase = time.truncatingRemainder(dividingBy: 1.1) / 1.1
-        let r = 10.0 + phase * 14.0
-        ctx.stroke(
-            Path(ellipseIn: CGRect(x: sweepX - r, y: sweepY - r, width: r * 2, height: r * 2)),
-            with: .color(teal.opacity((1.0 - phase) * 0.65)),
-            lineWidth: 1.4
-        )
+            let phase = time.truncatingRemainder(dividingBy: 1.2) / 1.2
+            let r = 10.0 + phase * 16.0
+            layer.stroke(
+                Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)),
+                with: .color(teal.opacity((1.0 - phase) * 0.65)),
+                lineWidth: 1.4
+            )
 
-        // Neon magnifying glass lens + handle
-        let lens = CGRect(x: sweepX - 9, y: sweepY - 9, width: 18, height: 18)
-        ctx.fill(Path(ellipseIn: lens), with: .color(teal.opacity(0.22)))
-        ctx.stroke(Path(ellipseIn: lens), with: .color(teal), lineWidth: 2.2)
+            let lens = CGRect(x: -9.5, y: -9.5, width: 19, height: 19)
+            layer.fill(Path(ellipseIn: lens), with: .color(teal.opacity(0.24)))
+            layer.stroke(Path(ellipseIn: lens), with: .color(teal), lineWidth: 2.2)
+            // Lens gleam
+            layer.fill(Path(ellipseIn: CGRect(x: -5, y: -5.5, width: 4, height: 3)), with: .color(.white.opacity(0.75)))
 
-        var handle = Path()
-        handle.move(to: CGPoint(x: sweepX + 6.5, y: sweepY + 6.5))
-        handle.addLine(to: CGPoint(x: sweepX + 14, y: sweepY + 14))
-        ctx.stroke(handle, with: .color(teal), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+            var handle = Path()
+            handle.move(to: CGPoint(x: 7, y: 7))
+            handle.addLine(to: CGPoint(x: 15, y: 15))
+            layer.stroke(handle, with: .color(teal), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+        }
     }
 
-    private func drawHoloMiniDrone(
+    private func drawOrbitingMiniDrones(
         in ctx: inout GraphicsContext,
         cx: CGFloat,
         cy: CGFloat,
         time: TimeInterval,
+        weight: Double,
         pink: Color,
         cyan: Color
     ) {
-        let hoverY = cy + CGFloat(sin(time * 5.0) * 5.0)
-        let hoverX = cx + CGFloat(cos(time * 2.5) * 3.0)
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            for idx in 0..<2 {
+                let phase = time * 1.9 + Double(idx) * .pi
+                let ox = cx + CGFloat(cos(phase) * 56.0)
+                let oy = cy + CGFloat(sin(phase * 1.2) * 14.0) - 8.0
 
-        // Mini cyber-cat hologram drone
-        let body = CGRect(x: hoverX - 11, y: hoverY - 9, width: 22, height: 18)
-        ctx.fill(Path(roundedRect: body, cornerRadius: 7), with: .color(pink.opacity(0.26)))
-        ctx.stroke(Path(roundedRect: body, cornerRadius: 7), with: .color(pink), lineWidth: 1.5)
+                // Subtle dashed link beam
+                var link = Path()
+                link.move(to: CGPoint(x: cx, y: cy))
+                link.addLine(to: CGPoint(x: ox, y: oy))
+                layer.stroke(link, with: .color(cyan.opacity(0.28)), style: StrokeStyle(lineWidth: 1.0, dash: [3, 3]))
 
-        // Mini ears
-        var earL = Path()
-        earL.move(to: CGPoint(x: hoverX - 9, y: hoverY - 7))
-        earL.addLine(to: CGPoint(x: hoverX - 10, y: hoverY - 15))
-        earL.addLine(to: CGPoint(x: hoverX - 3, y: hoverY - 9))
-        earL.closeSubpath()
-        ctx.fill(earL, with: .color(pink.opacity(0.75)))
+                let body = CGRect(x: ox - 10, y: oy - 8, width: 20, height: 16)
+                layer.fill(Path(roundedRect: body, cornerRadius: 6), with: .color(pink.opacity(0.28)))
+                layer.stroke(Path(roundedRect: body, cornerRadius: 6), with: .color(pink), lineWidth: 1.4)
 
-        var earR = Path()
-        earR.move(to: CGPoint(x: hoverX + 9, y: hoverY - 7))
-        earR.addLine(to: CGPoint(x: hoverX + 10, y: hoverY - 15))
-        earR.addLine(to: CGPoint(x: hoverX + 3, y: hoverY - 9))
-        earR.closeSubpath()
-        ctx.fill(earR, with: .color(pink.opacity(0.75)))
-
-        // Glowing mini eyes
-        ctx.fill(Path(ellipseIn: CGRect(x: hoverX - 6, y: hoverY - 2, width: 3.5, height: 3.5)), with: .color(cyan))
-        ctx.fill(Path(ellipseIn: CGRect(x: hoverX + 2.5, y: hoverY - 2, width: 3.5, height: 3.5)), with: .color(cyan))
+                layer.fill(Path(ellipseIn: CGRect(x: ox - 5, y: oy - 2, width: 3.2, height: 3.2)), with: .color(cyan))
+                layer.fill(Path(ellipseIn: CGRect(x: ox + 2, y: oy - 2, width: 3.2, height: 3.2)), with: .color(cyan))
+            }
+        }
     }
 
-    private func drawSpinningGear(
+    private func drawInterlockingGears(
         in ctx: inout GraphicsContext,
         cx: CGFloat,
         cy: CGFloat,
         time: TimeInterval,
-        amber: Color
+        weight: Double,
+        amber: Color,
+        cyan: Color
     ) {
-        let angle = time * 2.8
-        let outerR: CGFloat = 11.5
-        let innerR: CGFloat = 7.5
-        for i in 0..<6 {
-            let a = angle + Double(i) * (.pi / 3.0)
-            var tooth = Path()
-            tooth.move(to: CGPoint(x: cx + cos(a) * innerR, y: cy + sin(a) * innerR))
-            tooth.addLine(to: CGPoint(x: cx + cos(a) * outerR, y: cy + sin(a) * outerR))
-            ctx.stroke(tooth, with: .color(amber), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let scale = 0.75 + 0.25 * weight
+            layer.translateBy(x: cx, y: cy)
+            layer.scaleBy(x: scale, y: scale)
+
+            // Main amber gear
+            drawSingleGear(in: &layer, x: 0, y: 0, radius: 9.5, angle: time * 2.6, color: amber)
+            // Smaller counter-rotating cyan gear
+            drawSingleGear(in: &layer, x: 12, y: 10, radius: 6.0, angle: -time * 4.0, color: cyan)
         }
-        ctx.stroke(Path(ellipseIn: CGRect(x: cx - 7, y: cy - 7, width: 14, height: 14)), with: .color(amber), lineWidth: 2.6)
-        ctx.fill(Path(ellipseIn: CGRect(x: cx - 2.5, y: cy - 2.5, width: 5, height: 5)), with: .color(.white))
+    }
+
+    private func drawSingleGear(in ctx: inout GraphicsContext, x: CGFloat, y: CGFloat, radius: CGFloat, angle: Double, color: Color) {
+        let teeth = 6
+        for i in 0..<teeth {
+            let a = angle + Double(i) * (.pi * 2.0 / Double(teeth))
+            var tooth = Path()
+            tooth.move(to: CGPoint(x: x + cos(a) * (radius * 0.72), y: y + sin(a) * (radius * 0.72)))
+            tooth.addLine(to: CGPoint(x: x + cos(a) * (radius * 1.15), y: y + sin(a) * (radius * 1.15)))
+            ctx.stroke(tooth, with: .color(color), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+        }
+        ctx.stroke(Path(ellipseIn: CGRect(x: x - radius * 0.7, y: y - radius * 0.7, width: radius * 1.4, height: radius * 1.4)), with: .color(color), lineWidth: 2.2)
+        ctx.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)), with: .color(.white))
     }
 
     private func drawThinkingLightbulb(
@@ -881,41 +1381,55 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         topY: CGFloat,
         time: TimeInterval,
+        weight: Double,
         gold: Color,
         cyan: Color
     ) {
-        let bob = CGFloat(sin(time * 4.0) * 3.0)
-        let pulse = 0.75 + 0.25 * sin(time * 6.5)
-        let by = topY + bob
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let bob = CGFloat(sin(time * 3.6) * 3.0)
+            let pulse = 0.78 + 0.22 * sin(time * 5.8)
+            let scale = 0.7 + 0.3 * weight
+            layer.translateBy(x: cx, y: topY + bob)
+            layer.scaleBy(x: scale, y: scale)
 
-        ctx.fill(Path(ellipseIn: CGRect(x: cx - 15, y: by - 15, width: 30, height: 30)), with: .color(gold.opacity(0.24 * pulse)))
-        for idx in 0..<6 {
-            let angle = Double(idx) * (.pi / 3.0) + time * 0.8
-            let r1: CGFloat = 11.5
-            let r2: CGFloat = 15.5 + CGFloat(pulse * 2.0)
-            var ray = Path()
-            ray.move(to: CGPoint(x: cx + cos(angle) * r1, y: by + sin(angle) * r1))
-            ray.addLine(to: CGPoint(x: cx + cos(angle) * r2, y: by + sin(angle) * r2))
-            ctx.stroke(ray, with: .color(gold.opacity(0.85)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            // Trailing thought dots connecting head -> lightbulb
+            layer.fill(Path(ellipseIn: CGRect(x: -20, y: 15, width: 4, height: 4)), with: .color(gold.opacity(0.65)))
+            layer.fill(Path(ellipseIn: CGRect(x: -14, y: 10, width: 5.5, height: 5.5)), with: .color(gold.opacity(0.8)))
+
+            layer.fill(Path(ellipseIn: CGRect(x: -15, y: -15, width: 30, height: 30)), with: .color(gold.opacity(0.24 * pulse)))
+            for idx in 0..<6 {
+                let angle = Double(idx) * (.pi / 3.0) + time * 0.7
+                let r1: CGFloat = 11.5
+                let r2: CGFloat = 15.5 + CGFloat(pulse * 2.0)
+                var ray = Path()
+                ray.move(to: CGPoint(x: cos(angle) * r1, y: sin(angle) * r1))
+                ray.addLine(to: CGPoint(x: cos(angle) * r2, y: sin(angle) * r2))
+                layer.stroke(ray, with: .color(gold.opacity(0.85)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            }
+            layer.fill(Path(ellipseIn: CGRect(x: -8.5, y: -9, width: 17, height: 17)), with: .color(gold))
+            layer.fill(Path(ellipseIn: CGRect(x: -4, y: -5.5, width: 5, height: 5)), with: .color(.white.opacity(0.85)))
+            layer.fill(Path(roundedRect: CGRect(x: -4.5, y: 7, width: 9, height: 5), cornerRadius: 2), with: .color(cyan))
         }
-        ctx.fill(Path(ellipseIn: CGRect(x: cx - 8.5, y: by - 9, width: 17, height: 17)), with: .color(gold))
-        ctx.fill(Path(ellipseIn: CGRect(x: cx - 4, y: by - 5.5, width: 5, height: 5)), with: .color(.white.opacity(0.85)))
-        ctx.fill(Path(roundedRect: CGRect(x: cx - 4.5, y: by + 7, width: 9, height: 5), cornerRadius: 2), with: .color(cyan))
     }
 
-    private func drawRespondingSparkles(
+    private func drawRespondingBubbles(
         in ctx: inout GraphicsContext,
         cx: CGFloat,
         cy: CGFloat,
         time: TimeInterval,
+        weight: Double,
         color: Color
     ) {
-        for i in 0..<3 {
-            let phase = (time * 1.4 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
-            let x = cx + CGFloat(i) * 4.0
-            let y = cy - CGFloat(phase) * 20.0
-            let alpha = sin(phase * .pi)
-            ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(color.opacity(alpha)))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            for i in 0..<3 {
+                let phase = (time * 1.2 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                let x = cx + CGFloat(i) * 4.5
+                let y = cy - CGFloat(phase) * 22.0
+                let alpha = sin(phase * .pi)
+                layer.fill(Path(ellipseIn: CGRect(x: x - 3.2, y: y - 3.2, width: 6.4, height: 6.4)), with: .color(color.opacity(alpha)))
+            }
         }
     }
 
@@ -924,17 +1438,21 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         topY: CGFloat,
         time: TimeInterval,
+        weight: Double,
         color: Color
     ) {
-        for i in 0..<3 {
-            let phase = (time * 1.1 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
-            let x = cx + CGFloat([-22, 0, 22][i]) + CGFloat(sin(time * 4.0 + Double(i)) * 4.0)
-            let y = topY - CGFloat(phase) * 26.0
-            let alpha = 1.0 - phase
-            let heart = Text("♥")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(color.opacity(alpha))
-            ctx.draw(heart, at: CGPoint(x: x, y: y))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            for i in 0..<3 {
+                let phase = (time * 1.1 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                let x = cx + CGFloat([-24, 0, 24][i]) + CGFloat(sin(time * 4.0 + Double(i)) * 4.0)
+                let y = topY - CGFloat(phase) * 26.0
+                let alpha = 1.0 - phase
+                let heart = Text("♥")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(color.opacity(alpha))
+                layer.draw(heart, at: CGPoint(x: x, y: y))
+            }
         }
     }
 
@@ -943,20 +1461,24 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         topY: CGFloat,
         time: TimeInterval,
+        weight: Double,
         cyan: Color,
         gold: Color
     ) {
-        for i in 0..<5 {
-            let phase = (time * 1.6 + Double(i) * 0.2).truncatingRemainder(dividingBy: 1.0)
-            let angle = Double(i) * 0.72 - 1.44
-            let dist = CGFloat(24.0 + phase * 26.0)
-            let sx = cx + CGFloat(sin(angle)) * dist
-            let sy = topY - CGFloat(cos(angle)) * dist * 0.7
-            let alpha = 1.0 - phase
-            let star = Text("✦")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle((i % 2 == 0 ? gold : cyan).opacity(alpha))
-            ctx.draw(star, at: CGPoint(x: sx, y: sy))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            for i in 0..<6 {
+                let phase = (time * 1.5 + Double(i) * 0.16).truncatingRemainder(dividingBy: 1.0)
+                let angle = Double(i) * 0.62 - 1.55
+                let dist = CGFloat(24.0 + phase * 28.0)
+                let sx = cx + CGFloat(sin(angle)) * dist
+                let sy = topY - CGFloat(cos(angle)) * dist * 0.72
+                let alpha = 1.0 - phase
+                let star = Text(i % 2 == 0 ? "✦" : "★")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle((i % 2 == 0 ? gold : cyan).opacity(alpha))
+                layer.draw(star, at: CGPoint(x: sx, y: sy))
+            }
         }
     }
 
@@ -965,19 +1487,23 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         topY: CGFloat,
         time: TimeInterval,
+        weight: Double,
         color: Color
     ) {
-        let letters = ["z", "Z", "Z"]
-        for i in 0..<3 {
-            let phase = (time * 0.45 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
-            let x = cx + CGFloat(phase * 16.0) + CGFloat(sin(time * 2.0 + Double(i)) * 3.0)
-            let y = topY - CGFloat(phase * 28.0)
-            let alpha = sin(phase * .pi)
-            let sz = 10.0 + phase * 5.0
-            let txt = Text(letters[i])
-                .font(.system(size: sz, weight: .bold, design: .rounded))
-                .foregroundStyle(color.opacity(alpha))
-            ctx.draw(txt, at: CGPoint(x: x, y: y))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let letters = ["z", "Z", "Z"]
+            for i in 0..<3 {
+                let phase = (time * 0.42 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                let x = cx + CGFloat(phase * 18.0) + CGFloat(sin(time * 2.0 + Double(i)) * 3.0)
+                let y = topY - CGFloat(phase * 28.0)
+                let alpha = sin(phase * .pi)
+                let sz = 10.0 + phase * 5.0
+                let txt = Text(letters[i])
+                    .font(.system(size: sz, weight: .bold, design: .rounded))
+                    .foregroundStyle(color.opacity(alpha))
+                layer.draw(txt, at: CGPoint(x: x, y: y))
+            }
         }
     }
 
@@ -985,15 +1511,19 @@ struct CyberCatCanvas: View {
         in ctx: inout GraphicsContext,
         cx: CGFloat,
         topY: CGFloat,
-        time: TimeInterval
+        time: TimeInterval,
+        weight: Double
     ) {
-        let shake = CGFloat(sin(time * 24.0) * 2.0)
-        let badge = CGRect(x: cx - 9 + shake, y: topY - 9, width: 18, height: 18)
-        ctx.fill(Path(ellipseIn: badge), with: .color(Color(red: 0.98, green: 0.44, blue: 0.52)))
-        let bang = Text("!")
-            .font(.system(size: 13, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
-        ctx.draw(bang, at: CGPoint(x: cx + shake, y: topY))
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let shake = CGFloat(sin(time * 24.0) * 2.0)
+            let badge = CGRect(x: cx - 9 + shake, y: topY - 9, width: 18, height: 18)
+            layer.fill(Path(ellipseIn: badge), with: .color(Color(red: 0.98, green: 0.44, blue: 0.52)))
+            let bang = Text("!")
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            layer.draw(bang, at: CGPoint(x: cx + shake, y: topY))
+        }
     }
 
     private func drawListeningPulse(
@@ -1001,12 +1531,16 @@ struct CyberCatCanvas: View {
         cx: CGFloat,
         cy: CGFloat,
         time: TimeInterval,
+        weight: Double,
         cyan: Color
     ) {
-        let phase = time.truncatingRemainder(dividingBy: 1.2) / 1.2
-        let r = 24.0 + phase * 24.0
-        let rect = CGRect(x: cx - r, y: cy - r * 0.6, width: r * 2, height: r * 1.2)
-        ctx.stroke(Path(ellipseIn: rect), with: .color(cyan.opacity((1.0 - phase) * 0.55)), lineWidth: 1.6)
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let phase = time.truncatingRemainder(dividingBy: 1.2) / 1.2
+            let r = 24.0 + phase * 24.0
+            let rect = CGRect(x: cx - r, y: cy - r * 0.6, width: r * 2, height: r * 1.2)
+            layer.stroke(Path(ellipseIn: rect), with: .color(cyan.opacity((1.0 - phase) * 0.55)), lineWidth: 1.6)
+        }
     }
 }
 
@@ -1086,7 +1620,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupFloatingPanel() {
-        let panelSize = NSSize(width: 224, height: 204)
+        let panelSize = NSSize(width: 236, height: 216)
         let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         let initialOrigin = NSPoint(
             x: screenFrame.maxX - panelSize.width - 28,

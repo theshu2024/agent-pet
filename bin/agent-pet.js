@@ -12,7 +12,7 @@ agent-pet — DeepSeek Harness Cyber Cat desktop pet (macOS MVP)
 
 Usage:
   agent-pet build     Compile the native macOS Swift Cyber Cat binary
-  agent-pet demo      Launch the Cyber Cat and replay all abstracted agent actions
+  agent-pet demo      Launch the Cyber Cat and replay all abstracted actions (incl. approval)
   agent-pet watch     Launch the Cyber Cat and stream NDJSON PetMessage events from stdin
   agent-pet help      Show this help message
 
@@ -68,9 +68,11 @@ async function runDemo() {
   });
 
   const machine = new PetStateMachine((msg) => bridge.send(msg), {
+    minDwellMs: 1400,
+    toolReturnGraceMs: 450,
     doneDurationMs: 3600,
     errorDurationMs: 2600,
-    sleepAfterMs: 10000,
+    sleepAfterMs: 9000,
   });
 
   if (!bridge.start()) {
@@ -87,80 +89,91 @@ async function runDemo() {
   process.on('SIGTERM', cleanup);
 
   console.log('[agent-pet] Cyber Cat launched! Drag to move, click to pet, right-click for menu.');
-  console.log('[agent-pet] Replaying abstracted DeepSeek actions (Press Ctrl+C to quit)...');
+  console.log('[agent-pet] Replaying smoothly paced DeepSeek actions (Press Ctrl+C to quit)...');
 
-  await sleep(1000);
+  await sleep(1200);
 
   // 1. Listening
   machine.handleSessionEvent({ type: 'turn/start', data: { turn: 1 } });
-  await sleep(1400);
+  await sleep(1700);
 
-  // 2. Thinking (multiple reasoning deltas -> stays cleanly in 'thinking' with curated caption)
+  // 2. Thinking (paw-to-chin + lightbulb)
   machine.handleSessionEvent({ type: 'step/start', data: { step: 1 } });
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     machine.handleAssistantStream({
-      frame: { kind: 'chunk', chunk: { type: 'reasoning-delta', index: 0, text: `secret thought ${i} ` } },
+      frame: { kind: 'chunk', chunk: { type: 'reasoning-delta', index: 0, text: `thought ${i} ` } },
     });
-    await sleep(320);
+    await sleep(550);
   }
 
-  // 3. Reading files
+  // 3. Reading files (holo book + page flip)
   machine.handleSessionEvent({
     type: 'tool/call',
     data: { callId: 'c1', name: 'read_file', arguments: { path: 'src/parser.ts' } },
   });
-  await sleep(2200);
+  await sleep(2600);
   machine.handleSessionEvent({ type: 'tool/result', data: { callId: 'c1', name: 'read_file', isError: false } });
-  await sleep(600);
+  await sleep(250);
 
-  // 4. Searching
+  // 4. Searching (magnifying glass radar)
   machine.handleSessionEvent({
     type: 'tool/call',
     data: { callId: 'c2', name: 'search_web', arguments: { query: 'deepseek harness' } },
   });
-  await sleep(2200);
+  await sleep(2600);
   machine.handleSessionEvent({ type: 'tool/result', data: { callId: 'c2', name: 'search_web', isError: false } });
-  await sleep(600);
+  await sleep(250);
 
-  // 5. Running command -> hits error -> startled!
+  // 5. Waiting for User Approval! (raises both paws + puppy eyes + shield badge)
+  machine.handleSessionEvent({
+    type: 'approval/asked',
+    data: { id: 'apr_1', toolName: 'bash', callId: 'c3' },
+  });
+  await sleep(3200);
+  machine.handleSessionEvent({
+    type: 'approval/decided',
+    data: { id: 'apr_1', outcome: 'allowed-once', toolName: 'bash' },
+  });
+
+  // 6. Running command right after user approved!
   machine.handleSessionEvent({
     type: 'tool/call',
     data: { callId: 'c3', name: 'bash', arguments: { command: 'npm test' } },
   });
-  await sleep(2200);
+  await sleep(2600);
   machine.handleSessionEvent({
     type: 'tool/result',
-    data: { callId: 'c3', name: 'bash', isError: true, error: 'AssertionError' },
+    data: { callId: 'c3', name: 'bash', isError: false },
   });
-  await sleep(2200);
+  await sleep(250);
 
-  // 6. Coding (editing file)
+  // 7. Coding (forward lean + burst typing on holographic keyboard)
   machine.handleSessionEvent({
     type: 'tool/call',
     data: { callId: 'c4', name: 'edit_file', arguments: { path: 'src/parser.ts' } },
   });
-  await sleep(2400);
+  await sleep(2800);
   machine.handleSessionEvent({ type: 'tool/result', data: { callId: 'c4', name: 'edit_file', isError: false } });
-  await sleep(600);
+  await sleep(250);
 
-  // 7. Delegating to subagent
+  // 8. Delegating (orbiting double mini-cat drones)
   machine.handleSessionEvent({
     type: 'tool/call',
     data: { callId: 'c5', name: 'invoke_subagent', arguments: { prompt: 'verify' } },
   });
-  await sleep(2200);
+  await sleep(2600);
   machine.handleSessionEvent({ type: 'tool/result', data: { callId: 'c5', name: 'invoke_subagent', isError: false } });
-  await sleep(600);
+  await sleep(300);
 
-  // 8. Responding
+  // 9. Responding
   machine.handleAssistantStream({
     frame: { kind: 'chunk', chunk: { type: 'text-delta', index: 1, text: 'Done!' } },
   });
-  await sleep(2000);
+  await sleep(2400);
 
-  // 9. Done -> idle -> sleep
+  // 10. Done (paws-up double hop cheer) -> idle (natural behaviors) -> sleeping (curled cat loaf!)
   machine.handleSessionEvent({ type: 'turn/end', data: { reason: 'completed' } });
-  console.log('[agent-pet] Demo cycle complete! Pet will relax into idle -> sleep. Press Ctrl+C to quit.');
+  console.log('[agent-pet] Demo cycle complete! Pet will celebrate -> idle -> curl up to sleep. Press Ctrl+C to quit.');
 }
 
 async function runWatch() {

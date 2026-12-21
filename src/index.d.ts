@@ -2,6 +2,7 @@ export type PetAction =
   | 'idle'
   | 'listening'
   | 'thinking'
+  | 'waiting_approval'
   | 'reading'
   | 'searching'
   | 'coding'
@@ -22,9 +23,13 @@ export interface AgentPetConfig {
   alwaysOnTop?: boolean;
   /** Visual scale multiplier (0.7 - 1.5). Default: 1.0 */
   scale?: number;
-  /** Milliseconds of inactivity before the Cyber Cat naps. Default: 45000 */
+  /** Minimum dwell time (ms) between normal actions to avoid rapid flickering. Default: 1500 */
+  minDwellMs?: number;
+  /** Brief hold (ms) after a tool returns before falling back to thinking. Default: 480 */
+  toolReturnGraceMs?: number;
+  /** Milliseconds of inactivity before the Cyber Cat curls up to sleep. Default: 45000 */
   sleepAfterMs?: number;
-  /** Milliseconds to hold the celebration animation after turn/end. Default: 3600 */
+  /** Milliseconds to hold the celebration animation after turn/end. Default: 3800 */
   doneDurationMs?: number;
   /** Milliseconds to hold the startled error animation. Default: 4200 */
   errorDurationMs?: number;

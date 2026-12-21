@@ -7,8 +7,9 @@ export const name = 'agent-pet';
  * DeepSeek Harness (Cordis) plugin entry point.
  *
  * Abstracts live assistant streaming frames (`agent/assistant-stream`),
- * durable session lifecycle events (`session/event`), tool results (`tools/result`),
- * and errors into discrete Cyber Cat actions with curated short captions.
+ * durable session lifecycle events (`session/event`, including `approval/asked`
+ * and `approval/decided`), tool results (`tools/result`), and errors into
+ * smoothly paced Cyber Cat actions with curated short captions.
  *
  * @param {any} ctx Cordis Context
  * @param {import('./index.d.ts').AgentPetConfig} [config]
@@ -41,7 +42,9 @@ export function apply(ctx, config = {}) {
       bridge.send(msg);
     },
     {
-      doneDurationMs: config.doneDurationMs ?? 3600,
+      minDwellMs: config.minDwellMs ?? 1500,
+      toolReturnGraceMs: config.toolReturnGraceMs ?? 480,
+      doneDurationMs: config.doneDurationMs ?? 3800,
       errorDurationMs: config.errorDurationMs ?? 4200,
       sleepAfterMs: config.sleepAfterMs ?? 45000,
       captions: config.captions,
@@ -68,23 +71,32 @@ export function apply(ctx, config = {}) {
     }
   };
 
-  // 1. Live streaming frames -> abstract action transitions (no raw thought text)
+  // 1. Live streaming frames -> abstract action transitions
   safeOn('agent/assistant-stream', (payload) => {
     machine.handleAssistantStream(payload);
   });
 
-  // 2. Durable session events (turn/*, step/*, tool/call, tool/result, ...)
+  // 2. Durable session events (turn/*, step/*, tool/call, tool/result, approval/asked, approval/decided)
   safeOn('session/event', (firstArg, secondArg) => {
     const event = secondArg ?? firstArg;
     machine.handleSessionEvent(event);
   });
 
-  // 3. Tool execution results
+  // 3. Direct approval audit channels (defensive compatibility if emitted on top-level bus)
+  safeOn('approval/asked', (payload) => {
+    machine.handleApprovalAsked(payload);
+  });
+
+  safeOn('approval/decided', (payload) => {
+    machine.handleApprovalDecided(payload);
+  });
+
+  // 4. Tool execution results
   safeOn('tools/result', (exec, result) => {
     machine.handleToolResult(exec, result);
   });
 
-  // 4. Request & agent-loop error telemetry
+  // 5. Request & agent-loop error telemetry
   safeOn('agent/request-error', (payload) => {
     machine.handleError(payload?.error ?? payload);
   });
@@ -93,7 +105,7 @@ export function apply(ctx, config = {}) {
     machine.handleError(payload?.error ?? payload);
   });
 
-  // 5. Clean teardown when Cordis unloads or reloads the plugin
+  // 6. Clean teardown when Cordis unloads or reloads the plugin
   safeOn('dispose', () => {
     machine.dispose();
     bridge.dispose();
