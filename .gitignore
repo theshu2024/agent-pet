@@ -1,0 +1,5 @@
+node_modules/
+macos/bin/
+.DS_Store
+*.log
+*.tgz

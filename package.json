@@ -1,0 +1,50 @@
+{
+  "name": "agent-pet",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness (dsh) desktop pet plugin — turns DeepSeek thinking & tool-calling into a cute macOS Cyber Cat companion.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "bin": {
+    "agent-pet": "./bin/agent-pet.js"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "macos/AgentPet.swift",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.0 <1.0.0",
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build:mac": "node ./bin/agent-pet.js build",
+    "demo": "node ./bin/agent-pet.js demo",
+    "watch": "node ./bin/agent-pet.js watch",
+    "test": "node --test test/*.test.js",
+    "postinstall": "node ./bin/agent-pet.js build --silent-non-mac"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "cordis",
+    "desktop-pet",
+    "cyber-cat",
+    "macos"
+  ],
+  "author": "theshu2024",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theshu2024/agent-pet.git"
+  }
+}

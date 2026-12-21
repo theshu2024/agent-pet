@@ -1,0 +1,9 @@
+- insert:
+    - id: agent-pet
+      name: agent-pet
+      config:
+        enabled: true
+        showBubble: true
+        alwaysOnTop: true
+        scale: 1.0
+        sleepAfterMs: 45000
