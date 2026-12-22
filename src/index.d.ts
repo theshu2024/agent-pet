@@ -17,12 +17,22 @@ export type PetAction =
 export interface AgentPetConfig {
   /** Enable or disable the desktop pet plugin. Default: true */
   enabled?: boolean;
-  /** Show the compact action caption pill above the Cyber Cat. Default: true */
+  /** Show the compact action caption pill above each Cyber Cat. Default: true */
   showBubble?: boolean;
-  /** Keep the Cyber Cat floating above other windows. Default: true */
+  /** Always show identity badge even when only 1 agent is active. Default: false */
+  alwaysShowBadge?: boolean;
+  /** Keep the desktop pet floating above other windows. Default: true */
   alwaysOnTop?: boolean;
   /** Visual scale multiplier (0.7 - 1.5). Default: 1.0 */
   scale?: number;
+  /** Enable embedded Multi-Agent HTTP Hub (127.0.0.1:47291). Default: true */
+  enableHub?: boolean;
+  /** Host for local Multi-Agent Hub. Default: '127.0.0.1' */
+  hubHost?: string;
+  /** Port for local Multi-Agent Hub. Default: 47291 */
+  hubPort?: number;
+  /** Maximum concurrent pets rendered in the same-position formation. Default: 6 */
+  maxVisiblePets?: number;
   /** Minimum dwell time (ms) between normal actions to avoid rapid flickering. Default: 1500 */
   minDwellMs?: number;
   /** Brief hold (ms) after a tool returns before falling back to thinking. Default: 480 */
@@ -35,8 +45,6 @@ export interface AgentPetConfig {
   errorDurationMs?: number;
   /** Optional custom short captions per abstracted action. */
   captions?: Partial<Record<PetAction, string>>;
-  /** Optional Unix socket path exposed by the macOS companion app. */
-  socketPath?: string;
 }
 
 export const name: 'agent-pet';
@@ -44,5 +52,6 @@ export const DEFAULT_CAPTIONS: Record<PetAction, string>;
 
 export function apply(ctx: unknown, config?: AgentPetConfig): {
   bridge: unknown;
+  registry: unknown;
   machine: unknown;
 } | void;

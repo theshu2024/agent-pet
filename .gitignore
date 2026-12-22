@@ -1,5 +1,8 @@
 node_modules/
 macos/bin/
+windows/bin/
+windows/AgentPetWin/bin/
+windows/AgentPetWin/obj/
 .DS_Store
 *.log
 *.tgz

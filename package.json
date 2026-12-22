@@ -1,7 +1,7 @@
 {
   "name": "agent-pet",
-  "version": "0.1.0",
-  "description": "DeepSeek Harness (dsh) desktop pet plugin — turns DeepSeek thinking & tool-calling into a cute macOS Cyber Cat companion.",
+  "version": "0.2.0",
+  "description": "Cross-platform (macOS + Windows) Multi-Agent desktop pet — starts with DeepSeek Harness & connects WorkBuddy, Codex, Doubao Work, Claude Code, Cursor into one silky-smooth Cyber Cat huddle.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -12,6 +12,7 @@
     "src/",
     "bin/",
     "macos/AgentPet.swift",
+    "windows/AgentPetWin/",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
@@ -26,20 +27,28 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "build": "node ./bin/agent-pet.js build",
     "build:mac": "node ./bin/agent-pet.js build",
+    "hub": "node ./bin/agent-pet.js hub",
+    "setup": "node ./bin/agent-pet.js setup",
     "demo": "node ./bin/agent-pet.js demo",
+    "demo:multi": "node ./bin/agent-pet.js demo-multi",
     "watch": "node ./bin/agent-pet.js watch",
     "test": "node --test test/*.test.js",
-    "postinstall": "node ./bin/agent-pet.js build --silent-non-mac"
+    "postinstall": "node ./bin/agent-pet.js build --silent"
   },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
-    "deepseek",
-    "cordis",
+    "codex",
+    "workbuddy",
+    "doubao",
+    "claude-code",
+    "cursor",
     "desktop-pet",
     "cyber-cat",
-    "macos"
+    "macos",
+    "windows"
   ],
   "author": "theshu2024",
   "license": "MIT",
