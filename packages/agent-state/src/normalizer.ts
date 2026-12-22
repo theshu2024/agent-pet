@@ -173,10 +173,29 @@ export class AgentStateMachine {
         break;
       }
 
+      case 'tool_preview': {
+        // Non-counting streaming preview (never mutates activeTools!)
+        if (this.pendingApprovals.size > 0 || this.activeTools.size > 0) break;
+        this._clearSettleTimer();
+        this._clearGraceTimer();
+        const mapped = classifyToolActivity(signal.toolName ?? 'tool');
+        if (mapped.phase === 'waiting_user') {
+          this._request('waiting_user', mapped.activity, { immediate: true });
+        } else {
+          // Avoid overwriting a specific preview (e.g. editing) with generic calling_tool
+          if (this.phase === 'working' && this.activity && this.activity !== 'calling_tool' && mapped.activity === 'calling_tool') {
+            break;
+          }
+          this._request(mapped.phase, mapped.activity);
+        }
+        break;
+      }
+
       case 'tool_start': {
         this._clearSettleTimer();
         this._clearGraceTimer();
-        const callId = String(signal.callId ?? `tool-${Date.now()}-${Math.random()}`);
+        // Coalesce anonymous tool calls under one stable key so missing callId never leaks
+        const callId = signal.callId != null && String(signal.callId) !== '' ? String(signal.callId) : '__anon_tool__';
         const mapped = classifyToolActivity(signal.toolName ?? 'tool');
         this.activeTools.set(callId, mapped);
 
@@ -189,7 +208,7 @@ export class AgentStateMachine {
       }
 
       case 'tool_end': {
-        const callId = signal.callId != null ? String(signal.callId) : null;
+        const callId = signal.callId != null && String(signal.callId) !== '' ? String(signal.callId) : null;
         if (callId) {
           this.activeTools.delete(callId);
           for (const [aprId, info] of this.pendingApprovals.entries()) {
@@ -197,6 +216,8 @@ export class AgentStateMachine {
               this.pendingApprovals.delete(aprId);
             }
           }
+        } else {
+          this.activeTools.delete('__anon_tool__');
         }
 
         if (this.pendingApprovals.size > 0) {

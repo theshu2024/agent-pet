@@ -37,15 +37,14 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run build:ts && node ./dist/bin/agent-pet.js build",
     "build:mac": "npm run build:ts && node ./dist/bin/agent-pet.js build",
-    "prepare": "npm run build:ts",
+    "prepare": "npm run build:ts && node ./dist/bin/agent-pet.js build --silent",
     "hub": "npm run build:ts && node ./dist/bin/agent-pet.js hub",
     "stream": "npm run build:ts && node ./dist/bin/agent-pet.js stream",
     "setup": "npm run build:ts && node ./dist/bin/agent-pet.js setup",
     "demo": "npm run build:ts && node ./dist/bin/agent-pet.js demo",
     "demo:multi": "npm run build:ts && node ./dist/bin/agent-pet.js demo-multi",
     "watch": "npm run build:ts && node ./dist/bin/agent-pet.js watch",
-    "test": "npm run build:ts && node --test dist/test/*.test.js",
-    "postinstall": "node ./dist/bin/agent-pet.js build --silent"
+    "test": "npm run build:ts && node --test dist/test/*.test.js"
   },
   "keywords": [
     "dsh-plugin",

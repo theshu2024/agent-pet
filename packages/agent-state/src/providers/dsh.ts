@@ -114,10 +114,11 @@ export function fromDshAssistantStream(payload: unknown): RawAgentSignal | null 
         return { agentId: SOURCE, event: 'thinking' };
       }
       if (blockType === 'tool-call' || blockType === 'tool_use') {
+        const name = chunk.name ?? chunk.toolName ?? block.name;
         return {
           agentId: SOURCE,
-          event: 'tool_start',
-          toolName: String(chunk.name ?? chunk.toolName ?? block.name ?? 'tool'),
+          event: 'tool_preview',
+          ...(name ? { toolName: String(name) } : {}),
         };
       }
       if (blockType === 'text') {
@@ -129,12 +130,16 @@ export function fromDshAssistantStream(payload: unknown): RawAgentSignal | null 
     case 'thinking-delta':
       return { agentId: SOURCE, event: 'thinking' };
     case 'tool-call-delta':
-    case 'tool_call_delta':
+    case 'tool_call_delta': {
+      // Streaming argument chunks usually omit toolName; never count them in activeTools
+      const name = chunk.name ?? chunk.toolName;
+      if (!name) return null;
       return {
         agentId: SOURCE,
-        event: 'tool_start',
-        toolName: String(chunk.name ?? chunk.toolName ?? 'tool'),
+        event: 'tool_preview',
+        toolName: String(name),
       };
+    }
     case 'text-delta':
       return { agentId: SOURCE, event: 'responding' };
     case 'block-end': {
@@ -142,8 +147,8 @@ export function fromDshAssistantStream(payload: unknown): RawAgentSignal | null 
       if (block.type === 'tool-call' || block.type === 'tool_use') {
         return {
           agentId: SOURCE,
-          event: 'tool_start',
-          toolName: String(block.name ?? 'tool'),
+          event: 'tool_preview',
+          ...(block.name ? { toolName: String(block.name) } : {}),
         };
       }
       return null;

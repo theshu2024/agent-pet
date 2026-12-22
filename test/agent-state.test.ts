@@ -108,6 +108,58 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     sm.dispose();
   });
 
+  it('does not leak activeTools on DSH streaming tool-call-delta and cleanly returns to thinking after tool/result', async () => {
+    const registry = new AgentStateRegistry({
+      machineOptions: { minDwellMs: 0, toolReturnGraceMs: 40 },
+    });
+
+    registry.ensureAgent('deepseek-harness', { sticky: true });
+    registry.ingest(fromDshSessionEvent({ type: 'step/start', data: { step: 1 } })!);
+    assert.equal(registry.getSnapshot().agents[0].phase, 'thinking');
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
+
+    // Streaming block-start + 10 unnamed tool-call-delta chunks + block-end must NEVER inflate activeTools
+    const s1 = fromDshAssistantStream({
+      frame: { kind: 'chunk', chunk: { type: 'block-start', index: 0, blockType: 'tool-call', name: 'bash' } },
+    });
+    if (s1) registry.ingest(s1);
+
+    for (let i = 0; i < 10; i += 1) {
+      const deltaSig = fromDshAssistantStream({
+        frame: { kind: 'chunk', chunk: { type: 'tool-call-delta', index: 0, text: '{"cmd":"ls"}' } },
+      });
+      if (deltaSig) registry.ingest(deltaSig);
+    }
+
+    const sEnd = fromDshAssistantStream({
+      frame: { kind: 'chunk', chunk: { type: 'block-end', index: 0, block: { type: 'tool-call', name: 'bash' } } },
+    });
+    if (sEnd) registry.ingest(sEnd);
+
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
+    assert.equal(registry.getSnapshot().agents[0].activity, 'running_cmd');
+
+    // Authoritative durable tool/call + tool/result with real callId
+    registry.ingest(fromDshSessionEvent({ type: 'tool/call', data: { callId: 'call_real_1', name: 'bash' } })!);
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 1);
+
+    registry.ingest(fromDshSessionEvent({ type: 'tool/result', data: { callId: 'call_real_1', name: 'bash', isError: false } })!);
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
+
+    await wait(70);
+    assert.equal(registry.getSnapshot().agents[0].phase, 'thinking');
+    assert.equal(registry.getSnapshot().agents[0].activity, null);
+
+    // Anonymous tool_start / tool_end without callId also never leaks
+    registry.ingest({ agentId: 'deepseek-harness', event: 'tool_start', toolName: 'edit_file' });
+    registry.ingest({ agentId: 'deepseek-harness', event: 'tool_start', toolName: 'edit_file' });
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 1);
+    registry.ingest({ agentId: 'deepseek-harness', event: 'tool_end' });
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
+
+    registry.dispose();
+  });
+
   it('fans out canonical snapshots to multiple independent subscribers & prioritizes waiting_user', () => {
     const registry = new AgentStateRegistry({
       machineOptions: { minDwellMs: 0, toolReturnGraceMs: 0 },
