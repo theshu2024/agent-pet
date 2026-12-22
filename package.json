@@ -6,15 +6,17 @@
   "workspaces": [
     "packages/*"
   ],
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
   "bin": {
-    "agent-pet": "./bin/agent-pet.js"
+    "agent-pet": "./dist/bin/agent-pet.js"
   },
   "files": [
+    "dist/",
     "src/",
     "bin/",
     "packages/",
+    "tsconfig.json",
     "macos/AgentPet.swift",
     "windows/AgentPetWin/",
     "cordis.patch.yml",
@@ -31,16 +33,19 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "node ./bin/agent-pet.js build",
-    "build:mac": "node ./bin/agent-pet.js build",
-    "hub": "node ./bin/agent-pet.js hub",
-    "stream": "node ./bin/agent-pet.js stream",
-    "setup": "node ./bin/agent-pet.js setup",
-    "demo": "node ./bin/agent-pet.js demo",
-    "demo:multi": "node ./bin/agent-pet.js demo-multi",
-    "watch": "node ./bin/agent-pet.js watch",
-    "test": "node --test test/*.test.js",
-    "postinstall": "node ./bin/agent-pet.js build --silent"
+    "build:ts": "tsc",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run build:ts && node ./dist/bin/agent-pet.js build",
+    "build:mac": "npm run build:ts && node ./dist/bin/agent-pet.js build",
+    "prepare": "npm run build:ts",
+    "hub": "npm run build:ts && node ./dist/bin/agent-pet.js hub",
+    "stream": "npm run build:ts && node ./dist/bin/agent-pet.js stream",
+    "setup": "npm run build:ts && node ./dist/bin/agent-pet.js setup",
+    "demo": "npm run build:ts && node ./dist/bin/agent-pet.js demo",
+    "demo:multi": "npm run build:ts && node ./dist/bin/agent-pet.js demo-multi",
+    "watch": "npm run build:ts && node ./dist/bin/agent-pet.js watch",
+    "test": "npm run build:ts && node --test dist/test/*.test.js",
+    "postinstall": "node ./dist/bin/agent-pet.js build --silent"
   },
   "keywords": [
     "dsh-plugin",
@@ -60,5 +65,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/theshu2024/agent-pet.git"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   }
 }

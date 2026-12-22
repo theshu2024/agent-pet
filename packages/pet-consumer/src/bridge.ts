@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -6,13 +6,38 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+
+function findRepoRoot(startDir: string): string {
+  let cur = startDir;
+  for (let i = 0; i < 8; i += 1) {
+    if (existsSync(join(cur, 'cordis.patch.yml'))) return cur;
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return resolve(startDir, '..', '..', '..');
+}
+
+export const REPO_ROOT = findRepoRoot(__dirname);
 export const SWIFT_SOURCE_PATH = join(REPO_ROOT, 'macos', 'AgentPet.swift');
 export const MAC_BINARY_PATH = join(REPO_ROOT, 'macos', 'bin', 'agent-pet');
 export const WIN_CSPROJ_PATH = join(REPO_ROOT, 'windows', 'AgentPetWin', 'AgentPetWin.csproj');
 export const WIN_BINARY_PATH = join(REPO_ROOT, 'windows', 'bin', 'AgentPet.exe');
 
-export function isMacBinaryUpToDate() {
+export interface LoggerLike {
+  info?: (...args: unknown[]) => void;
+  warn?: (...args: unknown[]) => void;
+  error?: (...args: unknown[]) => void;
+  debug?: (...args: unknown[]) => void;
+}
+
+export interface BinaryBuildResult {
+  ok: boolean;
+  binaryPath?: string;
+  reason?: string;
+}
+
+export function isMacBinaryUpToDate(): boolean {
   if (!existsSync(MAC_BINARY_PATH) || !existsSync(SWIFT_SOURCE_PATH)) {
     return false;
   }
@@ -21,7 +46,9 @@ export function isMacBinaryUpToDate() {
   return binStat.mtimeMs >= srcStat.mtimeMs;
 }
 
-export function ensureMacBinary(options = {}) {
+export function ensureMacBinary(
+  options: { force?: boolean; logger?: LoggerLike } = {},
+): BinaryBuildResult {
   const { force = false, logger = console } = options;
   if (process.platform !== 'darwin') {
     return { ok: false, reason: `macOS binary build requires macOS (detected: ${process.platform}).` };
@@ -71,7 +98,9 @@ export function ensureMacBinary(options = {}) {
   return { ok: true, binaryPath: MAC_BINARY_PATH };
 }
 
-export function ensureWinBinary(options = {}) {
+export function ensureWinBinary(
+  options: { force?: boolean; logger?: LoggerLike } = {},
+): BinaryBuildResult {
   const { force = false, logger = console } = options;
   if (process.platform !== 'win32') {
     return { ok: false, reason: `Windows binary build requires Windows (detected: ${process.platform}).` };
@@ -117,7 +146,9 @@ export function ensureWinBinary(options = {}) {
   return { ok: true, binaryPath: WIN_BINARY_PATH };
 }
 
-export function ensureNativeBinary(options = {}) {
+export function ensureNativeBinary(
+  options: { force?: boolean; logger?: LoggerLike } = {},
+): BinaryBuildResult {
   if (process.platform === 'darwin') return ensureMacBinary(options);
   if (process.platform === 'win32') return ensureWinBinary(options);
   return {
@@ -126,16 +157,29 @@ export function ensureNativeBinary(options = {}) {
   };
 }
 
+export interface DesktopPetBridgeOptions {
+  showBubble?: boolean;
+  alwaysShowBadge?: boolean;
+  alwaysOnTop?: boolean;
+  scale?: number;
+  logger?: LoggerLike;
+  onInteraction?: (evt: Record<string, unknown>) => void;
+  onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
+}
+
 export class DesktopPetBridge {
-  constructor(options = {}) {
+  private readonly options: DesktopPetBridgeOptions;
+  private readonly logger: LoggerLike;
+  private child: ChildProcess | null = null;
+  private disposed = false;
+  private _pending: unknown[] = [];
+
+  constructor(options: DesktopPetBridgeOptions = {}) {
     this.options = options;
     this.logger = options.logger ?? console;
-    this.child = null;
-    this.disposed = false;
-    this._pending = [];
   }
 
-  start() {
+  start(): boolean {
     if (this.disposed) return false;
     if (this.child && !this.child.killed) return true;
 
@@ -151,25 +195,25 @@ export class DesktopPetBridge {
     });
     this.child = child;
 
-    const rl = createInterface({ input: child.stdout });
-    rl.on('line', (line) => {
+    const rl = child.stdout ? createInterface({ input: child.stdout }) : null;
+    rl?.on('line', (line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
       try {
-        const evt = JSON.parse(trimmed);
+        const evt = JSON.parse(trimmed) as Record<string, unknown>;
         this.options.onInteraction?.(evt);
       } catch {
         this.logger.debug?.(`[agent-pet] stdout: ${trimmed}`);
       }
     });
 
-    child.stderr?.on('data', (chunk) => {
+    child.stderr?.on('data', (chunk: Buffer) => {
       const text = chunk.toString('utf8').trim();
       if (text) this.logger.debug?.(`[agent-pet] ${text}`);
     });
 
     child.on('exit', (code, signal) => {
-      rl.close();
+      rl?.close();
       if (this.child === child) {
         this.child = null;
       }
@@ -191,7 +235,7 @@ export class DesktopPetBridge {
     return true;
   }
 
-  send(payload) {
+  send(payload: unknown): void {
     if (this.disposed) return;
     if (!this.child || !this.child.stdin || this.child.stdin.destroyed) {
       if (this._pending.length < 32) {
@@ -202,11 +246,12 @@ export class DesktopPetBridge {
     try {
       this.child.stdin.write(`${JSON.stringify(payload)}\n`);
     } catch (err) {
-      this.logger.debug?.(`[agent-pet] Failed writing IPC message: ${err?.message ?? err}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.debug?.(`[agent-pet] Failed writing IPC message: ${msg}`);
     }
   }
 
-  dispose() {
+  dispose(): void {
     this.disposed = true;
     const child = this.child;
     this.child = null;

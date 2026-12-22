@@ -3,13 +3,7 @@
   "version": "0.3.0",
   "description": "UI-agnostic universal local AI Agent state SDK, Provider registry, normalizer, and SSE/HTTP Hub.",
   "type": "module",
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./src/index.d.ts",
-      "default": "./src/index.js"
-    }
-  },
+  "main": "../../dist/packages/agent-state/src/index.js",
+  "types": "../../dist/packages/agent-state/src/index.d.ts",
   "license": "MIT"
 }

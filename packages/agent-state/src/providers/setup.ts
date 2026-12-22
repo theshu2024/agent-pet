@@ -4,20 +4,57 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(__dirname, '..', '..', '..', '..');
-const DEFAULT_CLI_PATH = join(REPO_ROOT, 'bin', 'agent-pet.js');
 
-function isManagedHook(text) {
+function findRepoRoot(startDir: string): string {
+  let cur = startDir;
+  for (let i = 0; i < 8; i += 1) {
+    if (existsSync(join(cur, 'cordis.patch.yml'))) return cur;
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return resolve(startDir, '..', '..', '..', '..');
+}
+
+export const REPO_ROOT = findRepoRoot(__dirname);
+const DEFAULT_CLI_PATH = join(REPO_ROOT, 'dist', 'bin', 'agent-pet.js');
+
+export type ProviderInstallMode =
+  | 'cordis-plugin'
+  | 'claude-style-hooks'
+  | 'cursor-hooks'
+  | 'webhook-or-cli';
+
+export interface ProviderDescriptor {
+  id: string;
+  label: string;
+  detectPaths: string[];
+  mode: ProviderInstallMode;
+  configPath?: string;
+  events?: string[];
+  installHint?: string;
+}
+
+export interface DetectedProvider extends ProviderDescriptor {
+  detected: boolean;
+  connected: boolean;
+}
+
+function isManagedHook(text: unknown): boolean {
   return typeof text === 'string' && text.includes('agent-pet') && text.includes('emit --source');
 }
 
-export function buildHookCommand(source, eventHint, cliPath = DEFAULT_CLI_PATH) {
+export function buildHookCommand(
+  source: string,
+  eventHint?: string,
+  cliPath: string = DEFAULT_CLI_PATH,
+): string {
   const quotedCli = JSON.stringify(cliPath);
   const eventFlag = eventHint ? ` --event ${eventHint}` : '';
   return `node ${quotedCli} emit --source ${source}${eventFlag}`;
 }
 
-export function getProviderDescriptors(home = homedir()) {
+export function getProviderDescriptors(home: string = homedir()): ProviderDescriptor[] {
   return [
     {
       id: 'deepseek-harness',
@@ -84,7 +121,7 @@ export function getProviderDescriptors(home = homedir()) {
   ];
 }
 
-export function detectInstalledProviders(home = homedir()) {
+export function detectInstalledProviders(home: string = homedir()): DetectedProvider[] {
   return getProviderDescriptors(home).map((desc) => {
     const detected = desc.detectPaths.some((p) => existsSync(p));
     let connected = false;
@@ -99,24 +136,32 @@ export function detectInstalledProviders(home = homedir()) {
   });
 }
 
-export function installProviderHooks(agentId, options = {}) {
+interface HookConfigFile {
+  hooks?: Record<string, Array<{ matcher?: string; command?: string; hooks?: Array<{ type?: string; command?: string }> }>>;
+  [key: string]: unknown;
+}
+
+export function installProviderHooks(
+  agentId: string,
+  options: { home?: string; cliPath?: string } = {},
+): { ok: boolean; configPath?: string; provider?: string; reason?: string } {
   const home = options.home ?? homedir();
   const cliPath = options.cliPath ?? DEFAULT_CLI_PATH;
   const desc = getProviderDescriptors(home).find((d) => d.id === agentId);
   if (!desc) return { ok: false, reason: `Unknown provider "${agentId}".` };
 
-  if (desc.mode !== 'claude-style-hooks' && desc.mode !== 'cursor-hooks') {
+  if ((desc.mode !== 'claude-style-hooks' && desc.mode !== 'cursor-hooks') || !desc.configPath || !desc.events) {
     return { ok: false, reason: `${desc.label} uses ${desc.mode}. Hint: ${desc.installHint}` };
   }
 
   const configPath = desc.configPath;
   mkdirSync(dirname(configPath), { recursive: true });
 
-  let json = {};
+  let json: HookConfigFile = {};
   if (existsSync(configPath)) {
     copyFileSync(configPath, `${configPath}.agent-pet.bak`);
     const raw = readFileSync(configPath, 'utf8').trim();
-    if (raw) json = JSON.parse(raw);
+    if (raw) json = JSON.parse(raw) as HookConfigFile;
   }
 
   if (!json.hooks || typeof json.hooks !== 'object') {
@@ -146,7 +191,10 @@ export function installProviderHooks(agentId, options = {}) {
   return { ok: true, configPath, provider: desc.label };
 }
 
-export function uninstallProviderHooks(agentId, options = {}) {
+export function uninstallProviderHooks(
+  agentId: string,
+  options: { home?: string } = {},
+): { ok: boolean; configPath?: string; removed?: number; reason?: string } {
   const home = options.home ?? homedir();
   const desc = getProviderDescriptors(home).find((d) => d.id === agentId);
   if (!desc || !desc.configPath) {
@@ -156,7 +204,7 @@ export function uninstallProviderHooks(agentId, options = {}) {
     return { ok: true, configPath: desc.configPath, removed: 0 };
   }
 
-  const json = JSON.parse(readFileSync(desc.configPath, 'utf8'));
+  const json = JSON.parse(readFileSync(desc.configPath, 'utf8')) as HookConfigFile;
   let removed = 0;
 
   if (json.hooks && typeof json.hooks === 'object') {

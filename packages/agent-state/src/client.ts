@@ -1,23 +1,41 @@
-import http from 'node:http';
-import { DEFAULT_HUB_HOST, DEFAULT_HUB_PORT, PROTOCOL_VERSION } from './types.js';
+import http, { type ClientRequest } from 'node:http';
+import {
+  DEFAULT_HUB_HOST,
+  DEFAULT_HUB_PORT,
+  PROTOCOL_VERSION,
+  type AgentSnapshot,
+  type RawAgentSignal,
+} from './types.js';
 
-/**
- * Probe whether a local `@agent-pet/agent-state` Hub is already running.
- */
-export function probeHub(options = {}) {
+export interface HubEndpointOptions {
+  host?: string;
+  port?: number;
+  timeoutMs?: number;
+}
+
+export function probeHub(
+  options: HubEndpointOptions = {},
+): Promise<{ running: boolean; port: number; activeAgents?: number }> {
   const host = options.host ?? DEFAULT_HUB_HOST;
   const port = options.port ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const timeoutMs = options.timeoutMs ?? 250;
 
   return new Promise((resolve) => {
     const req = http.get({ host, port, path: '/health', timeout: timeoutMs }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => {
         try {
-          const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+            ok?: boolean;
+            service?: string;
+            activeAgents?: number;
+            activePets?: number;
+          };
           resolve({
-            running: Boolean(body?.ok && (body?.service === 'agent-state-hub' || body?.service === 'agent-pet-hub')),
+            running: Boolean(
+              body?.ok && (body?.service === 'agent-state-hub' || body?.service === 'agent-pet-hub'),
+            ),
             port,
             activeAgents: body?.activeAgents ?? body?.activePets ?? 0,
           });
@@ -37,10 +55,7 @@ export function probeHub(options = {}) {
   });
 }
 
-/**
- * Post one or more RawAgentSignals to the local Hub (strictly bounded by `timeoutMs`).
- */
-export function postSignal(signal, options = {}) {
+export function postSignal(signal: RawAgentSignal, options: HubEndpointOptions = {}): Promise<boolean> {
   const host = options.host ?? DEFAULT_HUB_HOST;
   const port = options.port ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const timeoutMs = options.timeoutMs ?? 120;
@@ -83,43 +98,39 @@ export function postSignal(signal, options = {}) {
   });
 }
 
-/**
- * Remote SSE consumer client for `@agent-pet/agent-state`.
- * Any external plugin (desktop pet, notification center, menu bar widget) can subscribe
- * to unified agent state in 3 lines without knowing anything about individual Agents!
- */
 export class AgentStateClient {
-  /**
-   * @param {{ host?: string, port?: number, reconnectMs?: number }} [options]
-   */
-  constructor(options = {}) {
+  private readonly host: string;
+  private readonly port: number;
+  private readonly reconnectMs: number;
+  private readonly _snapshotListeners = new Set<(snap: AgentSnapshot) => void>();
+  private readonly _commandListeners = new Set<(cmd: Record<string, unknown>) => void>();
+  private _req: ClientRequest | null = null;
+  private _reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private _closed = false;
+
+  constructor(options: { host?: string; port?: number; reconnectMs?: number } = {}) {
     this.host = options.host ?? DEFAULT_HUB_HOST;
     this.port = options.port ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
     this.reconnectMs = options.reconnectMs ?? 1500;
-    this._snapshotListeners = new Set();
-    this._commandListeners = new Set();
-    this._req = null;
-    this._reconnectTimer = null;
-    this._closed = false;
   }
 
-  onSnapshot(listener) {
+  onSnapshot(listener: (snap: AgentSnapshot) => void): () => void {
     this._snapshotListeners.add(listener);
     return () => this._snapshotListeners.delete(listener);
   }
 
-  onCommand(listener) {
+  onCommand(listener: (cmd: Record<string, unknown>) => void): () => void {
     this._commandListeners.add(listener);
     return () => this._commandListeners.delete(listener);
   }
 
-  connect() {
+  connect(): this {
     this._closed = false;
     this._openStream();
     return this;
   }
 
-  close() {
+  close(): void {
     this._closed = true;
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer);
@@ -131,7 +142,7 @@ export class AgentStateClient {
     }
   }
 
-  _openStream() {
+  private _openStream(): void {
     if (this._closed) return;
     const req = http.get(
       {
@@ -148,9 +159,9 @@ export class AgentStateClient {
         }
         let buffer = '';
         res.setEncoding('utf8');
-        res.on('data', (chunk) => {
+        res.on('data', (chunk: string) => {
           buffer += chunk;
-          let sep;
+          let sep: number;
           while ((sep = buffer.indexOf('\n\n')) !== -1) {
             const block = buffer.slice(0, sep);
             buffer = buffer.slice(sep + 2);
@@ -165,9 +176,9 @@ export class AgentStateClient {
     this._req = req;
   }
 
-  _dispatchSseBlock(block) {
+  private _dispatchSseBlock(block: string): void {
     let eventName = 'message';
-    const dataLines = [];
+    const dataLines: string[] = [];
     for (const line of block.split('\n')) {
       if (line.startsWith('event:')) {
         eventName = line.slice(6).trim();
@@ -177,18 +188,18 @@ export class AgentStateClient {
     }
     if (dataLines.length === 0) return;
     try {
-      const payload = JSON.parse(dataLines.join('\n'));
+      const payload = JSON.parse(dataLines.join('\n')) as unknown;
       if (eventName === 'snapshot') {
-        for (const fn of this._snapshotListeners) fn(payload);
+        for (const fn of this._snapshotListeners) fn(payload as AgentSnapshot);
       } else if (eventName === 'command') {
-        for (const fn of this._commandListeners) fn(payload);
+        for (const fn of this._commandListeners) fn(payload as Record<string, unknown>);
       }
     } catch {
       // ignore malformed SSE payload
     }
   }
 
-  _scheduleReconnect() {
+  private _scheduleReconnect(): void {
     if (this._closed || this._reconnectTimer) return;
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null;

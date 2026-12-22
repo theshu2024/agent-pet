@@ -21,13 +21,13 @@ import {
 const args = process.argv.slice(2);
 const command = args[0] ?? 'help';
 
-function getFlag(name) {
+function getFlag(name: string): string | undefined {
   const idx = args.indexOf(name);
   if (idx === -1 || idx + 1 >= args.length) return undefined;
   return args[idx + 1];
 }
 
-function printHelp() {
+function printHelp(): void {
   console.log(`
 agent-pet — Universal Agent State Hub (@agent-pet/agent-state) + Cozy Desk Kitten (@agent-pet/pet-consumer)
 
@@ -45,11 +45,11 @@ Usage:
 `);
 }
 
-function sleep(ms) {
+function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function runBuild() {
+async function runBuild(): Promise<void> {
   const silentUnsupported = args.includes('--silent-non-mac') || args.includes('--silent');
   const force = args.includes('--force');
 
@@ -71,7 +71,7 @@ async function runBuild() {
   console.log(`[agent-pet] Built native Desk Kitty binary at ${res.binaryPath}`);
 }
 
-async function runHub() {
+async function runHub(): Promise<void> {
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
   const headless = args.includes('--headless');
@@ -114,17 +114,17 @@ async function runHub() {
   console.log(`[agent-pet]   GET  /v1/stream    — subscribe to canonical AgentSnapshot SSE stream`);
   console.log(`[agent-pet]   GET  /v1/snapshot  — fetch current snapshot JSON`);
 
-  const cleanup = async () => {
+  const cleanup = async (): Promise<void> => {
     await server.stop();
     consumer?.dispose();
     registry.dispose();
     process.exit(0);
   };
-  process.on('SIGINT', cleanup);
-  process.on('SIGTERM', cleanup);
+  process.on('SIGINT', () => void cleanup());
+  process.on('SIGTERM', () => void cleanup());
 }
 
-function runStream() {
+function runStream(): void {
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
 
@@ -138,7 +138,7 @@ function runStream() {
   });
   client.connect();
 
-  const cleanup = () => {
+  const cleanup = (): void => {
     client.close();
     process.exit(0);
   };
@@ -146,7 +146,7 @@ function runStream() {
   process.on('SIGTERM', cleanup);
 }
 
-async function runEmit() {
+async function runEmit(): Promise<void> {
   const source = getFlag('--source') || 'custom';
   const eventHint = getFlag('--event');
   const toolHint = getFlag('--tool');
@@ -154,11 +154,11 @@ async function runEmit() {
 
   let rawStdin = '';
   if (!process.stdin.isTTY) {
-    rawStdin = await new Promise((resolve) => {
+    rawStdin = await new Promise<string>((resolve) => {
       let buf = '';
       const timer = setTimeout(() => resolve(buf), 80);
       process.stdin.setEncoding('utf8');
-      process.stdin.on('data', (chunk) => {
+      process.stdin.on('data', (chunk: string) => {
         buf += chunk;
       });
       process.stdin.on('end', () => {
@@ -172,7 +172,7 @@ async function runEmit() {
     });
   }
 
-  let parsed = {};
+  let parsed: unknown = {};
   if (rawStdin.trim()) {
     try {
       parsed = JSON.parse(rawStdin);
@@ -187,7 +187,7 @@ async function runEmit() {
   }
 }
 
-function runSetup() {
+function runSetup(): void {
   const providers = detectInstalledProviders();
   console.log('\n@agent-pet/agent-state — Local Agent Provider Discovery\n');
   for (const p of providers) {
@@ -203,27 +203,33 @@ function runSetup() {
   console.log('  dsh plugin --profile desktop add github:theshu2024/agent-pet\n');
 }
 
-function runConnect(disconnect = false) {
+function runConnect(disconnect = false): void {
   const target = args[1];
   if (!target) {
     console.error(`Usage: agent-pet ${disconnect ? 'disconnect' : 'connect'} <workbuddy|codex|claude-code|cursor>`);
     process.exitCode = 1;
     return;
   }
-  const res = disconnect ? uninstallProviderHooks(target) : installProviderHooks(target);
-  if (!res.ok) {
-    console.error(`[agent-pet] ${res.reason}`);
-    process.exitCode = 1;
-    return;
-  }
   if (disconnect) {
-    console.log(`[agent-pet] Removed ${res.removed} hook entries from ${res.configPath}`);
+    const res = uninstallProviderHooks(target);
+    if (!res.ok) {
+      console.error(`[agent-pet] ${res.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`[agent-pet] Removed ${res.removed ?? 0} hook entries from ${res.configPath}`);
   } else {
+    const res = installProviderHooks(target);
+    if (!res.ok) {
+      console.error(`[agent-pet] ${res.reason}`);
+      process.exitCode = 1;
+      return;
+    }
     console.log(`[agent-pet] Connected ${res.provider}! Updated ${res.configPath} (backup saved as .agent-pet.bak)`);
   }
 }
 
-async function runDemo(multi = false) {
+async function runDemo(multi = false): Promise<void> {
   const registry = new AgentStateRegistry({
     machineOptions: {
       minDwellMs: 1200,
@@ -253,7 +259,7 @@ async function runDemo(multi = false) {
     return;
   }
 
-  const cleanup = () => {
+  const cleanup = (): void => {
     consumer.dispose();
     registry.dispose();
     process.exit(0);
@@ -323,7 +329,7 @@ async function runDemo(multi = false) {
   console.log('[agent-pet] Demo complete! Pet will celebrate -> idle -> nap on desk. Press Ctrl+C to quit.');
 }
 
-async function runWatch() {
+async function runWatch(): Promise<void> {
   const bridge = new DesktopPetBridge({
     showBubble: true,
     alwaysShowBadge: true,
@@ -345,7 +351,7 @@ async function runWatch() {
       console.error('[agent-pet] Invalid JSON line:', trimmed);
     }
   });
-  const cleanup = () => {
+  const cleanup = (): void => {
     rl.close();
     bridge.dispose();
     process.exit(0);

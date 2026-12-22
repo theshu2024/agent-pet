@@ -1,41 +1,49 @@
-import { AgentStateMachine } from './normalizer.js';
-import { PROTOCOL_VERSION, resolveProviderMeta } from './types.js';
+import { AgentStateMachine, type AgentStateMachineOptions } from './normalizer.js';
+import {
+  PROTOCOL_VERSION,
+  resolveProviderMeta,
+  type AgentProviderMeta,
+  type AgentSnapshot,
+  type CanonicalAgentState,
+  type RawAgentSignal,
+} from './types.js';
 
-const DEFAULT_REGISTRY_OPTIONS = {
-  /** Evict secondary idle non-sticky agents after this many ms */
+export interface AgentStateRegistryOptions {
+  secondaryIdleEvictMs?: number;
+  staleBusyTimeoutMs?: number;
+  machineOptions?: AgentStateMachineOptions;
+}
+
+interface AgentRegistryEntry {
+  id: string;
+  profile: AgentProviderMeta;
+  machine: AgentStateMachine;
+  createdAt: number;
+  lastSignalAt: number;
+  sticky: boolean;
+}
+
+const DEFAULT_REGISTRY_OPTIONS: Required<AgentStateRegistryOptions> = {
   secondaryIdleEvictMs: 120_000,
-  /** Safety timeout: settle stuck busy agents back to idle if silent */
   staleBusyTimeoutMs: 90_000,
-  /** State machine pacing defaults */
   machineOptions: {},
 };
 
-/**
- * UI-agnostic multi-Agent state registry with one-to-many pub/sub fan-out.
- * Multiple independent consumers (desktop pets, notification daemons, menu bar monitors,
- * hardware lights) can all call `subscribe(listener)` on the exact same registry.
- */
 export class AgentStateRegistry {
-  /**
-   * @param {Partial<typeof DEFAULT_REGISTRY_OPTIONS>} [options]
-   */
-  constructor(options = {}) {
+  private readonly options: Required<AgentStateRegistryOptions>;
+  public readonly agents = new Map<string, AgentRegistryEntry>();
+  private readonly subscribers = new Set<(snapshot: AgentSnapshot) => void>();
+  private _sweepTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options: AgentStateRegistryOptions = {}) {
     this.options = { ...DEFAULT_REGISTRY_OPTIONS, ...options };
-    this.agents = new Map();
-    /** @type {Set<(snapshot: any) => void>} */
-    this.subscribers = new Set();
-    this._sweepTimer = null;
     this._startSweepTimer();
   }
 
-  /**
-   * Subscribe to canonical AgentSnapshot updates.
-   * Immediately emits the current snapshot if `emitInitial` is true.
-   * @param {(snapshot: any) => void} listener
-   * @param {{ emitInitial?: boolean }} [opts]
-   * @returns {() => void} Unsubscribe handle
-   */
-  subscribe(listener, opts = {}) {
+  subscribe(
+    listener: (snapshot: AgentSnapshot) => void,
+    opts: { emitInitial?: boolean } = {},
+  ): () => void {
     this.subscribers.add(listener);
     if (opts.emitInitial) {
       listener(this.getSnapshot());
@@ -45,12 +53,10 @@ export class AgentStateRegistry {
     };
   }
 
-  /**
-   * Ensure an Agent entry exists in the registry.
-   * @param {string} agentId
-   * @param {{ sticky?: boolean, displayName?: string, shortBadge?: string, brandColor?: string }} [meta]
-   */
-  ensureAgent(agentId, meta = {}) {
+  ensureAgent(
+    agentId: string,
+    meta: { sticky?: boolean; displayName?: string; shortBadge?: string; brandColor?: string } = {},
+  ): AgentRegistryEntry {
     const profile = resolveProviderMeta(agentId, meta);
     let entry = this.agents.get(profile.id);
     if (!entry) {
@@ -73,11 +79,7 @@ export class AgentStateRegistry {
     return entry;
   }
 
-  /**
-   * Remove an agent from the active registry.
-   * @param {string} agentId
-   */
-  removeAgent(agentId) {
+  removeAgent(agentId: string): void {
     const id = resolveProviderMeta(agentId).id;
     const entry = this.agents.get(id);
     if (!entry) return;
@@ -86,11 +88,7 @@ export class AgentStateRegistry {
     this.broadcast();
   }
 
-  /**
-   * Ingest a normalized `RawAgentSignal` from any provider (DSH, Codex, WorkBuddy, Doubao, etc.).
-   * @param {Record<string, any>} signal
-   */
-  ingest(signal) {
+  ingest(signal: RawAgentSignal): void {
     if (!signal || typeof signal !== 'object') return;
     const source = signal.agentId || signal.source || 'deepseek-harness';
     const entry = this.ensureAgent(source, {
@@ -101,7 +99,11 @@ export class AgentStateRegistry {
     entry.lastSignalAt = Date.now();
 
     const kind = String(signal.event || signal.type || '').toLowerCase();
-    if ((kind === 'session_end' || kind === 'disconnect' || kind === 'offline') && !entry.sticky && this.agents.size > 1) {
+    if (
+      (kind === 'session_end' || kind === 'disconnect' || kind === 'offline') &&
+      !entry.sticky &&
+      this.agents.size > 1
+    ) {
       this.removeAgent(source);
       return;
     }
@@ -109,11 +111,7 @@ export class AgentStateRegistry {
     entry.machine.applySignal(signal);
   }
 
-  /**
-   * Produce a clean, UI-agnostic snapshot of all connected agents.
-   * Priority ordering places `waiting_user` agents first so every consumer surfaces urgent attention.
-   */
-  getSnapshot() {
+  getSnapshot(): AgentSnapshot {
     const entries = Array.from(this.agents.values());
     entries.sort((a, b) => {
       const aUrgent = a.machine.phase === 'waiting_user' ? 0 : 1;
@@ -122,7 +120,7 @@ export class AgentStateRegistry {
       return a.createdAt - b.createdAt;
     });
 
-    const agents = entries.map((entry) => {
+    const agents: CanonicalAgentState[] = entries.map((entry) => {
       const st = entry.machine.getState();
       return {
         agentId: entry.profile.id,
@@ -150,7 +148,7 @@ export class AgentStateRegistry {
     };
   }
 
-  broadcast() {
+  broadcast(): void {
     const snap = this.getSnapshot();
     for (const listener of this.subscribers) {
       try {
@@ -161,7 +159,7 @@ export class AgentStateRegistry {
     }
   }
 
-  dispose() {
+  dispose(): void {
     if (this._sweepTimer) {
       clearInterval(this._sweepTimer);
       this._sweepTimer = null;
@@ -173,7 +171,7 @@ export class AgentStateRegistry {
     this.subscribers.clear();
   }
 
-  _startSweepTimer() {
+  private _startSweepTimer(): void {
     this._sweepTimer = setInterval(() => {
       const now = Date.now();
       let changed = false;

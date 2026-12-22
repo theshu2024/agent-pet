@@ -1,4 +1,6 @@
 node_modules/
+dist/
+*.tsbuildinfo
 macos/bin/
 windows/bin/
 windows/AgentPetWin/bin/

@@ -1,17 +1,22 @@
-/**
- * Universal Hook-to-Signal provider translator.
- * Converts native hook JSON payloads from WorkBuddy, Codex CLI, Claude Code,
- * Cursor, Doubao Work, and generic webhooks into canonical RawAgentSignals.
- */
+import type { RawAgentSignal } from '../types.js';
 
-/**
- * @param {string} source e.g. 'codex' | 'workbuddy' | 'claude-code' | 'cursor' | 'doubao-work'
- * @param {any} payload Raw JSON object passed by the agent hook (e.g. via stdin)
- * @param {{ eventHint?: string, toolHint?: string }} [hints]
- * @returns {Record<string, unknown> | null}
- */
-export function translateHookToSignal(source, payload = {}, hints = {}) {
-  const data = payload && typeof payload === 'object' ? payload : {};
+export interface HookHints {
+  eventHint?: string;
+  toolHint?: string;
+}
+
+export function translateHookToSignal(
+  source: string,
+  payload: unknown = {},
+  hints: HookHints = {},
+): RawAgentSignal | null {
+  const data = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const toolObj = data.tool && typeof data.tool === 'object' ? (data.tool as Record<string, unknown>) : {};
+  const toolResp =
+    data.tool_response && typeof data.tool_response === 'object'
+      ? (data.tool_response as Record<string, unknown>)
+      : {};
+
   const rawEvent = String(
     hints.eventHint ??
       data.hook_event_name ??
@@ -23,22 +28,17 @@ export function translateHookToSignal(source, payload = {}, hints = {}) {
 
   const lower = rawEvent.toLowerCase();
   const toolName = String(
-    hints.toolHint ??
-      data.tool_name ??
-      data.toolName ??
-      data.tool?.name ??
-      data.name ??
-      '',
+    hints.toolHint ?? data.tool_name ?? data.toolName ?? toolObj.name ?? data.name ?? '',
   ).trim();
 
-  const callId = data.tool_use_id ?? data.call_id ?? data.callId ?? undefined;
-  const sessionId = data.session_id ?? data.sessionId ?? data.thread_id ?? undefined;
+  const callId = data.tool_use_id ?? data.call_id ?? data.callId;
+  const sessionId = data.session_id ?? data.sessionId ?? data.thread_id;
 
-  const base = {
+  const base: RawAgentSignal = {
     agentId: source,
     source,
-    ...(sessionId ? { sessionId: String(sessionId) } : {}),
-    ...(callId ? { callId: String(callId) } : {}),
+    ...(sessionId != null ? { sessionId: String(sessionId) } : {}),
+    ...(callId != null ? { callId: String(callId) } : {}),
     ...(toolName ? { toolName } : {}),
   };
 
@@ -73,7 +73,9 @@ export function translateHookToSignal(source, payload = {}, hints = {}) {
   }
 
   if (lower === 'notification') {
-    const notifType = String(data.notification_type ?? data.notificationType ?? data.title ?? '').toLowerCase();
+    const notifType = String(
+      data.notification_type ?? data.notificationType ?? data.title ?? '',
+    ).toLowerCase();
     if (/(permission|approval|confirm|idle_prompt|waiting|input|question|授权|确认)/.test(notifType) || !notifType) {
       return { ...base, event: 'approval_requested' };
     }
@@ -81,7 +83,7 @@ export function translateHookToSignal(source, payload = {}, hints = {}) {
   }
 
   if (lower === 'approval_resolved' || lower === 'approval_decided') {
-    return { ...base, event: 'approval_resolved', outcome: data.outcome ?? 'allowed' };
+    return { ...base, event: 'approval_resolved', outcome: String(data.outcome ?? 'allowed') };
   }
 
   if (
@@ -111,12 +113,7 @@ export function translateHookToSignal(source, payload = {}, hints = {}) {
     lower === 'tool_result' ||
     lower === 'subagentstop'
   ) {
-    const isError = Boolean(
-      data.is_error ??
-        data.isError ??
-        data.error ??
-        (data.tool_response && data.tool_response.isError),
-    );
+    const isError = Boolean(data.is_error ?? data.isError ?? data.error ?? toolResp.isError);
     return { ...base, event: 'tool_end', isError };
   }
 
@@ -128,7 +125,13 @@ export function translateHookToSignal(source, payload = {}, hints = {}) {
     return { ...base, event: 'responding' };
   }
 
-  if (lower === 'stop' || lower === 'turn_end' || lower === 'done' || lower === 'completed' || lower === 'agent-turn-complete') {
+  if (
+    lower === 'stop' ||
+    lower === 'turn_end' ||
+    lower === 'done' ||
+    lower === 'completed' ||
+    lower === 'agent-turn-complete'
+  ) {
     return { ...base, event: 'turn_end', outcome: 'completed' };
   }
 

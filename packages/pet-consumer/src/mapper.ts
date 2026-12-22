@@ -1,9 +1,22 @@
-/**
- * Pure Consumer mapping: Canonical Agent State (phase + activity) -> Cozy Desk Kitten
- * animations, curated short captions, and tight multi-pet studio formations.
- */
+import type { AgentSnapshot, CanonicalAgentState } from '../../agent-state/src/index.js';
 
-export const DEFAULT_PET_CAPTIONS = {
+export type PetAction =
+  | 'idle'
+  | 'listening'
+  | 'thinking'
+  | 'waiting_approval'
+  | 'reading'
+  | 'searching'
+  | 'coding'
+  | 'running_cmd'
+  | 'delegating'
+  | 'using_tool'
+  | 'responding'
+  | 'done'
+  | 'error'
+  | 'sleeping';
+
+export const DEFAULT_PET_CAPTIONS: Record<PetAction, string> = {
   idle: '',
   listening: '收到指令！',
   thinking: '烧脑思考中...',
@@ -20,12 +33,17 @@ export const DEFAULT_PET_CAPTIONS = {
   sleeping: '',
 };
 
-/**
- * Compute tightly grouped same-anchor multi-pet formation layout.
- * @param {number} count
- * @returns {{ scale: number, slots: Array<{ x: number, y: number }> }}
- */
-export function computeFormation(count) {
+export interface FormationSlot {
+  x: number;
+  y: number;
+}
+
+export interface FormationLayout {
+  scale: number;
+  slots: FormationSlot[];
+}
+
+export function computeFormation(count: number): FormationLayout {
   const n = Math.max(1, Math.min(6, Math.floor(count || 1)));
 
   switch (n) {
@@ -40,7 +58,6 @@ export function computeFormation(count) {
         ],
       };
     case 3:
-      // Compact 品字型: 1 top center + 2 tucked below
       return {
         scale: 0.60,
         slots: [
@@ -50,7 +67,6 @@ export function computeFormation(count) {
         ],
       };
     case 4:
-      // Compact 田字型: 2x2 studio
       return {
         scale: 0.54,
         slots: [
@@ -86,12 +102,10 @@ export function computeFormation(count) {
   }
 }
 
-/**
- * Translate a single canonical agent state into a Cozy Desk Kitten action.
- * @param {any} agent CanonicalAgentState from `@agent-pet/agent-state`
- * @param {{ sleepAfterMs?: number, now?: number }} [options]
- */
-export function mapCanonicalToPetAction(agent, options = {}) {
+export function mapCanonicalToPetAction(
+  agent: Pick<CanonicalAgentState, 'phase' | 'activity'> & { since?: number },
+  options: { sleepAfterMs?: number; now?: number } = {},
+): PetAction {
   const sleepAfterMs = options.sleepAfterMs ?? 45_000;
   const now = options.now ?? Date.now();
   const phase = agent?.phase ?? 'idle';
@@ -137,14 +151,42 @@ export function mapCanonicalToPetAction(agent, options = {}) {
   }
 }
 
-/**
- * Project a UI-agnostic `AgentSnapshot` into the native macOS/Windows renderer `roster` payload.
- * @param {any} snapshot
- * @param {{ maxVisiblePets?: number, sleepAfterMs?: number, captions?: Record<string, string>, now?: number }} [options]
- */
-export function snapshotToPetRoster(snapshot, options = {}) {
+export interface PetRosterSlot {
+  id: string;
+  source: string;
+  label: string;
+  badge: string;
+  colorHex: string;
+  state: PetAction;
+  caption: string;
+  slotX: number;
+  slotY: number;
+}
+
+export interface PetRosterMessage {
+  kind: 'roster';
+  formationScale: number;
+  totalAgents: number;
+  pets: PetRosterSlot[];
+  timestamp: number;
+}
+
+export interface RosterProjectionOptions {
+  maxVisiblePets?: number;
+  sleepAfterMs?: number;
+  captions?: Partial<Record<PetAction, string>>;
+  now?: number;
+}
+
+export function snapshotToPetRoster(
+  snapshot: AgentSnapshot,
+  options: RosterProjectionOptions = {},
+): PetRosterMessage {
   const maxVisiblePets = options.maxVisiblePets ?? 6;
-  const captions = { ...DEFAULT_PET_CAPTIONS, ...(options.captions ?? {}) };
+  const captions: Record<PetAction, string> = {
+    ...DEFAULT_PET_CAPTIONS,
+    ...(options.captions ?? {}),
+  };
   const agents = Array.isArray(snapshot?.agents) ? snapshot.agents : [];
 
   if (agents.length === 0) {
@@ -160,7 +202,7 @@ export function snapshotToPetRoster(snapshot, options = {}) {
   const visible = agents.slice(0, maxVisiblePets);
   const formation = computeFormation(visible.length);
 
-  const pets = visible.map((agent, idx) => {
+  const pets: PetRosterSlot[] = visible.map((agent, idx) => {
     const action = mapCanonicalToPetAction(agent, options);
     return {
       id: agent.agentId,

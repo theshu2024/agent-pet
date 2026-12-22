@@ -16,9 +16,11 @@ import {
   resolveProviderMeta,
   translateHookToSignal,
   uninstallProviderHooks,
+  type AgentSnapshot,
+  type AgentStateRecord,
 } from '../packages/agent-state/src/index.js';
 
-function wait(ms) {
+function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -62,11 +64,11 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
 
   it('translates Codex, WorkBuddy, Claude Code, and Cursor hooks into canonical signals', () => {
     assert.equal(
-      translateHookToSignal('codex', { hook_event_name: 'PermissionRequest', tool_name: 'bash' }).event,
+      translateHookToSignal('codex', { hook_event_name: 'PermissionRequest', tool_name: 'bash' })?.event,
       'approval_requested',
     );
     assert.equal(
-      translateHookToSignal('workbuddy', { hook_event_name: 'Notification', notification_type: 'permission_prompt' }).event,
+      translateHookToSignal('workbuddy', { hook_event_name: 'Notification', notification_type: 'permission_prompt' })?.event,
       'approval_requested',
     );
     assert.deepEqual(
@@ -78,33 +80,30 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
 
 describe('@agent-pet/agent-state — state machine & one-to-many registry', () => {
   it('enforces minDwellMs for normal work while preempting immediately on waiting_user', async () => {
-    const history = [];
+    const history: AgentStateRecord[] = [];
     const sm = new AgentStateMachine((st) => history.push(st), {
       minDwellMs: 120,
       toolReturnGraceMs: 40,
     });
 
     sm.applySignal({ event: 'turn_start' });
-    assert.equal(history.at(-1).phase, 'listening');
+    assert.equal(history.at(-1)?.phase, 'listening');
 
-    // Rapid work signals coalesce until minDwellMs elapses
     sm.applySignal({ event: 'thinking' });
     sm.applySignal({ event: 'tool_start', callId: 't1', toolName: 'edit_file' });
     assert.equal(history.length, 1);
 
     await wait(160);
-    assert.equal(history.at(-1).phase, 'working');
-    assert.equal(history.at(-1).activity, 'editing');
+    assert.equal(history.at(-1)?.phase, 'working');
+    assert.equal(history.at(-1)?.activity, 'editing');
 
-    // Approval preempts immediately!
     sm.applySignal({ event: 'approval_requested', approvalId: 'a1', toolName: 'bash' });
-    assert.equal(history.at(-1).phase, 'waiting_user');
-    assert.equal(history.at(-1).activity, 'approval_required');
+    assert.equal(history.at(-1)?.phase, 'waiting_user');
+    assert.equal(history.at(-1)?.activity, 'approval_required');
 
-    // Resolving approval resumes the approved tool immediately
     sm.applySignal({ event: 'approval_resolved', approvalId: 'a1', outcome: 'allowed', toolName: 'bash' });
-    assert.equal(history.at(-1).phase, 'working');
-    assert.equal(history.at(-1).activity, 'running_cmd');
+    assert.equal(history.at(-1)?.phase, 'working');
+    assert.equal(history.at(-1)?.activity, 'running_cmd');
 
     sm.dispose();
   });
@@ -114,8 +113,8 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
       machineOptions: { minDwellMs: 0, toolReturnGraceMs: 0 },
     });
 
-    const consumerA = [];
-    const consumerB = [];
+    const consumerA: AgentSnapshot[] = [];
+    const consumerB: AgentSnapshot[] = [];
     const unsubA = registry.subscribe((snap) => consumerA.push(snap));
     const unsubB = registry.subscribe((snap) => consumerB.push(snap));
 
@@ -125,8 +124,8 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
 
     assert.equal(consumerA.length, consumerB.length);
     const snap = consumerA.at(-1);
+    if (!snap) throw new Error('Expected snapshot');
     assert.equal(snap.agents.length, 2);
-    // WorkBuddy needing approval is promoted to primary (index 0)
     assert.equal(snap.primaryAgentId, 'workbuddy');
     assert.equal(snap.agents[0].phase, 'waiting_user');
     assert.equal(snap.agents[1].phase, 'thinking');
@@ -149,16 +148,18 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
         }),
       );
 
-      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy').connected, false);
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy')?.connected, false);
       assert.equal(installProviderHooks('workbuddy', { home: fakeHome }).ok, true);
       assert.equal(installProviderHooks('workbuddy', { home: fakeHome }).ok, true);
       assert.equal(existsSync(`${settingsPath}.agent-pet.bak`), true);
-      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy').connected, true);
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy')?.connected, true);
 
       const res = uninstallProviderHooks('workbuddy', { home: fakeHome });
       assert.equal(res.ok, true);
-      assert.ok(res.removed >= 7);
-      const after = JSON.parse(readFileSync(settingsPath, 'utf8'));
+      assert.ok((res.removed ?? 0) >= 7);
+      const after = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
+        hooks: { Stop: Array<{ hooks: Array<{ command: string }> }> };
+      };
       assert.equal(after.hooks.Stop.length, 1);
       assert.equal(after.hooks.Stop[0].hooks[0].command, 'echo keep-me');
     } finally {

@@ -17,8 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run unit tests
-        run: npm test
+      - name: Install devDependencies (TypeScript)
+        run: npm install
+      - name: Typecheck & run unit tests
+        run: npm run typecheck && npm test
 
   build-macos:
     runs-on: macos-latest
@@ -27,7 +29,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Compile native macOS Cyber Cat binary
+      - name: Install devDependencies & compile TypeScript
+        run: npm install && npm run build:ts
+      - name: Compile native macOS Desk Kitty binary
         run: npm run build:mac
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4

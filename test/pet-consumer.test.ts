@@ -12,16 +12,16 @@ import { apply, name as pluginName } from '../src/index.js';
 describe('@agent-pet/pet-consumer — pure canonical snapshot consumer', () => {
   it('maps canonical (phase, activity) to cozy desk kitten actions & sleep timeout', () => {
     const now = 1_000_000;
-    assert.equal(mapCanonicalToPetAction({ phase: 'idle', since: now - 5_000 }, { now, sleepAfterMs: 45_000 }), 'idle');
-    assert.equal(mapCanonicalToPetAction({ phase: 'idle', since: now - 50_000 }, { now, sleepAfterMs: 45_000 }), 'sleeping');
-    assert.equal(mapCanonicalToPetAction({ phase: 'thinking' }), 'thinking');
+    assert.equal(mapCanonicalToPetAction({ phase: 'idle', activity: null, since: now - 5_000 }, { now, sleepAfterMs: 45_000 }), 'idle');
+    assert.equal(mapCanonicalToPetAction({ phase: 'idle', activity: null, since: now - 50_000 }, { now, sleepAfterMs: 45_000 }), 'sleeping');
+    assert.equal(mapCanonicalToPetAction({ phase: 'thinking', activity: null }), 'thinking');
     assert.equal(mapCanonicalToPetAction({ phase: 'waiting_user', activity: 'approval_required' }), 'waiting_approval');
     assert.equal(mapCanonicalToPetAction({ phase: 'working', activity: 'editing' }), 'coding');
     assert.equal(mapCanonicalToPetAction({ phase: 'working', activity: 'running_cmd' }), 'running_cmd');
     assert.equal(mapCanonicalToPetAction({ phase: 'working', activity: 'reading' }), 'reading');
     assert.equal(mapCanonicalToPetAction({ phase: 'working', activity: 'searching' }), 'searching');
     assert.equal(mapCanonicalToPetAction({ phase: 'working', activity: 'delegating' }), 'delegating');
-    assert.equal(mapCanonicalToPetAction({ phase: 'completed' }), 'done');
+    assert.equal(mapCanonicalToPetAction({ phase: 'completed', activity: null }), 'done');
   });
 
   it('projects a 3-agent canonical snapshot into a tight 品字型 roster with badges', () => {
@@ -42,15 +42,14 @@ describe('@agent-pet/pet-consumer — pure canonical snapshot consumer', () => {
     assert.equal(roster.formationScale, computeFormation(3).scale);
     assert.equal(roster.pets.length, 3);
 
-    // Top center of 品字型 = WorkBuddy needing approval
     assert.equal(roster.pets[0].badge, 'WB');
     assert.equal(roster.pets[0].state, 'waiting_approval');
     assert.equal(roster.pets[0].caption, DEFAULT_PET_CAPTIONS.waiting_approval);
     assert.equal(roster.pets[0].slotX, 0);
     assert.ok(roster.pets[0].slotY < 0);
 
-    // Codex has custom caption
     const cx = roster.pets.find((p) => p.badge === 'CX');
+    if (!cx) throw new Error('Expected CX pet slot');
     assert.equal(cx.state, 'coding');
     assert.equal(cx.caption, '写代码中...');
 
@@ -61,9 +60,9 @@ describe('@agent-pet/pet-consumer — pure canonical snapshot consumer', () => {
 describe('Root DeepSeek Harness Cordis bundle entry', () => {
   it('exports name and exits cleanly when disabled', () => {
     assert.equal(pluginName, 'agent-pet');
-    const events = [];
+    const events: string[] = [];
     const ctx = {
-      on(e) {
+      on(e: string) {
         events.push(e);
       },
       logger: { info() {}, warn() {}, debug() {}, error() {} },

@@ -3,6 +3,7 @@
   "version": "0.3.0",
   "description": "Cozy Desk Kitten desktop pet consumer built purely on @agent-pet/agent-state (macOS Swift + Windows WPF).",
   "type": "module",
-  "main": "./src/index.js",
+  "main": "../../dist/packages/pet-consumer/src/index.js",
+  "types": "../../dist/packages/pet-consumer/src/index.d.ts",
   "license": "MIT"
 }

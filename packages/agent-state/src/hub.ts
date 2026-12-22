@@ -1,34 +1,38 @@
-import http from 'node:http';
-import { DEFAULT_HUB_HOST, DEFAULT_HUB_PORT, PROTOCOL_VERSION } from './types.js';
+import http, { type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AgentStateRegistry } from './registry.js';
+import { DEFAULT_HUB_HOST, DEFAULT_HUB_PORT, PROTOCOL_VERSION, type RawAgentSignal } from './types.js';
 
-/**
- * Localhost HTTP + SSE Hub for `@agent-pet/agent-state`.
- *
- * Endpoints:
- * - `GET  /health`       Health & connected agent/subscriber counts
- * - `GET  /v1/snapshot`  Current canonical AgentSnapshot (also aliased at `/v1/state`)
- * - `GET  /v1/stream`    One-to-many Server-Sent Events (SSE) stream of canonical snapshots!
- * - `POST /v1/signals`   Ingest one or more RawAgentSignals (also aliased at `/v1/events` & `/event`)
- * - `POST /v1/command`   Broadcast a custom consumer command (e.g. `{ kind: 'pet' }`)
- */
+export interface AgentStateHubOptions {
+  host?: string;
+  port?: number;
+  onCommand?: (cmd: Record<string, unknown>) => void;
+}
+
+export interface HubStartResult {
+  ok: boolean;
+  port?: number;
+  code?: string;
+  reason?: string;
+}
+
 export class AgentStateHubServer {
-  /**
-   * @param {import('./registry.js').AgentStateRegistry} registry
-   * @param {{ host?: string, port?: number, onCommand?: (cmd: any) => void }} [options]
-   */
-  constructor(registry, options = {}) {
+  private readonly registry: AgentStateRegistry;
+  private readonly host: string;
+  private readonly port: number;
+  private readonly onCommand?: (cmd: Record<string, unknown>) => void;
+  private server: Server | null = null;
+  public actualPort: number | null = null;
+  private readonly sseClients = new Set<ServerResponse>();
+  private _unsubscribe: (() => void) | null = null;
+
+  constructor(registry: AgentStateRegistry, options: AgentStateHubOptions = {}) {
     this.registry = registry;
     this.host = options.host ?? DEFAULT_HUB_HOST;
     this.port = options.port ?? DEFAULT_HUB_PORT;
     this.onCommand = options.onCommand;
-    this.server = null;
-    this.actualPort = null;
-    /** @type {Set<http.ServerResponse>} */
-    this.sseClients = new Set();
-    this._unsubscribe = null;
   }
 
-  async start() {
+  async start(): Promise<HubStartResult> {
     if (this.server) {
       return { ok: true, port: this.actualPort ?? this.port };
     }
@@ -42,7 +46,7 @@ export class AgentStateHubServer {
         this._handleRequest(req, res);
       });
 
-      server.on('error', (err) => {
+      server.on('error', (err: NodeJS.ErrnoException) => {
         this._unsubscribe?.();
         this._unsubscribe = null;
         resolve({
@@ -61,7 +65,7 @@ export class AgentStateHubServer {
     });
   }
 
-  async stop() {
+  async stop(): Promise<void> {
     this._unsubscribe?.();
     this._unsubscribe = null;
     for (const res of this.sseClients) {
@@ -77,10 +81,10 @@ export class AgentStateHubServer {
     this.server = null;
     this.actualPort = null;
     if (!srv) return;
-    await new Promise((resolve) => srv.close(() => resolve()));
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
   }
 
-  _pushSse(eventName, payload) {
+  private _pushSse(eventName: string, payload: unknown): void {
     if (this.sseClients.size === 0) return;
     const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
     for (const res of this.sseClients) {
@@ -92,11 +96,7 @@ export class AgentStateHubServer {
     }
   }
 
-  /**
-   * @param {http.IncomingMessage} req
-   * @param {http.ServerResponse} res
-   */
-  _handleRequest(req, res) {
+  private _handleRequest(req: IncomingMessage, res: ServerResponse): void {
     const url = (req.url || '/').split('?')[0];
 
     if (req.method === 'GET' && url === '/v1/stream') {
@@ -139,7 +139,10 @@ export class AgentStateHubServer {
 
     if (req.method === 'POST' && (url === '/v1/command' || url === '/v1/pet')) {
       this._readJsonBody(req, (err, body) => {
-        const cmd = !err && body && typeof body === 'object' ? body : { kind: 'pet' };
+        const cmd =
+          !err && body && typeof body === 'object' && !Array.isArray(body)
+            ? (body as Record<string, unknown>)
+            : { kind: 'pet' };
         this.onCommand?.(cmd);
         this._pushSse('command', cmd);
         res.writeHead(200);
@@ -155,7 +158,7 @@ export class AgentStateHubServer {
           res.end(JSON.stringify({ ok: false, error: err.message }));
           return;
         }
-        const list = Array.isArray(parsed) ? parsed : [parsed];
+        const list = (Array.isArray(parsed) ? parsed : [parsed]) as RawAgentSignal[];
         for (const item of list) {
           this.registry.ingest(item);
         }
@@ -169,10 +172,10 @@ export class AgentStateHubServer {
     res.end(JSON.stringify({ ok: false, error: 'Not Found' }));
   }
 
-  _readJsonBody(req, cb) {
-    const chunks = [];
+  private _readJsonBody(req: IncomingMessage, cb: (err: Error | null, parsed?: unknown) => void): void {
+    const chunks: Buffer[] = [];
     let totalBytes = 0;
-    req.on('data', (chunk) => {
+    req.on('data', (chunk: Buffer) => {
       totalBytes += chunk.length;
       if (totalBytes <= 65_536) chunks.push(chunk);
     });
@@ -182,7 +185,7 @@ export class AgentStateHubServer {
       try {
         cb(null, JSON.parse(raw));
       } catch (err) {
-        cb(err);
+        cb(err instanceof Error ? err : new Error(String(err)));
       }
     });
   }

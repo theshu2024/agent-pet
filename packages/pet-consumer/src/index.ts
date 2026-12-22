@@ -1,32 +1,40 @@
-import { DesktopPetBridge, ensureMacBinary, ensureNativeBinary, ensureWinBinary } from './bridge.js';
+import type { AgentSnapshot, AgentStateClient, AgentStateRegistry } from '../../agent-state/src/index.js';
+import {
+  DesktopPetBridge,
+  ensureMacBinary,
+  ensureNativeBinary,
+  ensureWinBinary,
+  type DesktopPetBridgeOptions,
+  type LoggerLike,
+} from './bridge.js';
 import {
   DEFAULT_PET_CAPTIONS,
   computeFormation,
   mapCanonicalToPetAction,
   snapshotToPetRoster,
+  type FormationLayout,
+  type FormationSlot,
+  type PetAction,
+  type PetRosterMessage,
+  type PetRosterSlot,
+  type RosterProjectionOptions,
 } from './mapper.js';
 
-/**
- * Pure Consumer connecting `@agent-pet/agent-state` snapshots (from either an in-process
- * `AgentStateRegistry` or a remote SSE `AgentStateClient`) to the native macOS/Windows
- * Cozy Desk Kitten renderer.
- */
+export interface PetConsumerOptions extends DesktopPetBridgeOptions {
+  maxVisiblePets?: number;
+  sleepAfterMs?: number;
+  captions?: Partial<Record<PetAction, string>>;
+}
+
 export class PetConsumer {
-  /**
-   * @param {{
-   *   showBubble?: boolean,
-   *   alwaysShowBadge?: boolean,
-   *   alwaysOnTop?: boolean,
-   *   scale?: number,
-   *   maxVisiblePets?: number,
-   *   sleepAfterMs?: number,
-   *   captions?: Record<string, string>,
-   *   logger?: any,
-   *   onInteraction?: (evt: any) => void,
-   *   onExit?: (code: number | null, signal: string | null) => void,
-   * }} [options]
-   */
-  constructor(options = {}) {
+  private readonly options: PetConsumerOptions;
+  public readonly bridge: DesktopPetBridge;
+  private _latestSnapshot: AgentSnapshot | null = null;
+  private _lastRosterKey = '';
+  private _sleepCheckTimer: ReturnType<typeof setInterval> | null = null;
+  private _unsubscribe: (() => void) | null = null;
+
+  constructor(options: PetConsumerOptions = {}) {
     this.options = options;
     this.bridge = new DesktopPetBridge({
       showBubble: options.showBubble ?? true,
@@ -37,16 +45,9 @@ export class PetConsumer {
       onInteraction: options.onInteraction,
       onExit: options.onExit,
     });
-    this._latestSnapshot = null;
-    this._lastRosterKey = '';
-    this._sleepCheckTimer = null;
-    this._unsubscribe = null;
   }
 
-  /**
-   * Launch native desktop pet window and start periodic idle->sleep visual checks.
-   */
-  start() {
+  start(): boolean {
     const ok = this.bridge.start();
     if (ok) {
       this._startSleepTicker();
@@ -57,11 +58,7 @@ export class PetConsumer {
     return ok;
   }
 
-  /**
-   * Attach directly to an in-process `AgentStateRegistry`.
-   * @param {any} registry
-   */
-  attachRegistry(registry) {
+  attachRegistry(registry: AgentStateRegistry): this {
     this._unsubscribe?.();
     this._unsubscribe = registry.subscribe(
       (snapshot) => {
@@ -72,11 +69,7 @@ export class PetConsumer {
     return this;
   }
 
-  /**
-   * Attach to a remote SSE `AgentStateClient` (`GET /v1/stream`).
-   * @param {any} client
-   */
-  attachClient(client) {
+  attachClient(client: AgentStateClient): this {
     this._unsubscribe?.();
     const unsubSnap = client.onSnapshot((snapshot) => this.applySnapshot(snapshot));
     const unsubCmd = client.onCommand((cmd) => {
@@ -89,12 +82,7 @@ export class PetConsumer {
     return this;
   }
 
-  /**
-   * Convert a canonical `AgentSnapshot` to a pet `roster` and push to the renderer if changed.
-   * @param {any} snapshot
-   * @param {{ force?: boolean }} [opts]
-   */
-  applySnapshot(snapshot, opts = {}) {
+  applySnapshot(snapshot: AgentSnapshot, opts: { force?: boolean } = {}): PetRosterMessage {
     this._latestSnapshot = snapshot;
     const roster = snapshotToPetRoster(snapshot, {
       maxVisiblePets: this.options.maxVisiblePets ?? 6,
@@ -113,11 +101,11 @@ export class PetConsumer {
     return roster;
   }
 
-  pet() {
+  pet(): void {
     this.bridge.send({ kind: 'pet' });
   }
 
-  dispose() {
+  dispose(): void {
     this._unsubscribe?.();
     this._unsubscribe = null;
     if (this._sleepCheckTimer) {
@@ -127,7 +115,7 @@ export class PetConsumer {
     this.bridge.dispose();
   }
 
-  _startSleepTicker() {
+  private _startSleepTicker(): void {
     if (this._sleepCheckTimer) return;
     const sleepMs = this.options.sleepAfterMs ?? 45_000;
     if (sleepMs <= 0) return;
@@ -149,4 +137,12 @@ export {
   ensureMacBinary,
   ensureWinBinary,
   ensureNativeBinary,
+  type LoggerLike,
+  type DesktopPetBridgeOptions,
+  type PetAction,
+  type FormationSlot,
+  type FormationLayout,
+  type PetRosterSlot,
+  type PetRosterMessage,
+  type RosterProjectionOptions,
 };

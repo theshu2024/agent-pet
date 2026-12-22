@@ -10,31 +10,53 @@ import {
   fromDshSessionEvent,
   fromDshToolResult,
   postSignal,
+  type AgentActivity,
+  type AgentCapabilities,
+  type AgentPhase,
+  type AgentSnapshot,
+  type CanonicalAgentState,
+  type RawAgentSignal,
 } from '../packages/agent-state/src/index.js';
 import {
   DEFAULT_PET_CAPTIONS,
   DesktopPetBridge,
   PetConsumer,
+  type LoggerLike,
+  type PetAction,
 } from '../packages/pet-consumer/src/index.js';
 
-export const name = 'agent-pet';
+export const name = 'agent-pet' as const;
 
-/**
- * DeepSeek Harness (Cordis) plugin entry point.
- *
- * Composes `@agent-pet/agent-state` (DSH provider + canonical AgentStateRegistry +
- * one-to-many SSE/HTTP Hub) with `@agent-pet/pet-consumer` (Cozy Desk Kitten renderer).
- *
- * - If port `47291` is free: hosts the local Hub so other agents (Codex, WorkBuddy,
- *   豆包工作, Claude Code, Cursor) and other consumers (`agent-pet stream`, notifications,
- *   menu bar widgets) can connect simultaneously!
- * - If another Hub is already running: forwards canonical DSH signals as a client so DSH
- *   joins the existing multi-pet studio formation without opening a second window!
- *
- * @param {any} ctx Cordis Context
- * @param {import('./index.d.ts').AgentPetConfig} [config]
- */
-export function apply(ctx, config = {}) {
+export interface AgentPetConfig {
+  enabled?: boolean;
+  showBubble?: boolean;
+  alwaysShowBadge?: boolean;
+  alwaysOnTop?: boolean;
+  scale?: number;
+  enableHub?: boolean;
+  hubHost?: string;
+  hubPort?: number;
+  maxVisiblePets?: number;
+  secondaryIdleEvictMs?: number;
+  staleBusyTimeoutMs?: number;
+  minDwellMs?: number;
+  toolReturnGraceMs?: number;
+  sleepAfterMs?: number;
+  doneDurationMs?: number;
+  errorDurationMs?: number;
+  captions?: Partial<Record<PetAction, string>>;
+}
+
+interface CordisContextLike {
+  on?: (event: string, listener: (...args: unknown[]) => void) => void;
+  emit?: (event: string, ...args: unknown[]) => void;
+  logger?: LoggerLike | ((name: string) => LoggerLike);
+}
+
+export function apply(
+  ctx: CordisContextLike,
+  config: AgentPetConfig = {},
+): { registry: AgentStateRegistry; consumer: PetConsumer; bridge: DesktopPetBridge } | void {
   if (config.enabled === false) return;
 
   const logger = resolveLogger(ctx);
@@ -77,10 +99,10 @@ export function apply(ctx, config = {}) {
   registry.ensureAgent('deepseek-harness', { sticky: true });
   consumer.attachRegistry(registry);
 
-  let hubServer = null;
+  let hubServer: AgentStateHubServer | null = null;
   let remoteHubMode = false;
 
-  const startLocalConsumer = () => {
+  const startLocalConsumer = (): void => {
     const started = consumer.start();
     if (started) {
       logger.info?.(`[agent-pet] Desk Kitty is awake (${process.platform})!`);
@@ -96,7 +118,7 @@ export function apply(ctx, config = {}) {
       },
     });
 
-    hubServer.start().then((res) => {
+    void hubServer.start().then((res) => {
       if (res.ok) {
         logger.info?.(
           `[agent-pet] @agent-pet/agent-state Hub listening on http://${hubHost}:${res.port} (SSE: /v1/stream)`,
@@ -108,7 +130,7 @@ export function apply(ctx, config = {}) {
         logger.info?.(
           `[agent-pet] Joined existing @agent-pet/agent-state Hub on http://${hubHost}:${hubPort}`,
         );
-        postSignal({ agentId: 'deepseek-harness', event: 'idle' }, { host: hubHost, port: hubPort });
+        void postSignal({ agentId: 'deepseek-harness', event: 'idle' }, { host: hubHost, port: hubPort });
       } else {
         logger.debug?.(`[agent-pet] Hub listen skipped (${res.reason}); running local consumer only.`);
         hubServer = null;
@@ -119,25 +141,25 @@ export function apply(ctx, config = {}) {
     startLocalConsumer();
   }
 
-  const dispatchSignal = (signal) => {
+  const dispatchSignal = (signal: RawAgentSignal | null): void => {
     if (!signal) return;
     if (remoteHubMode) {
-      postSignal(signal, { host: hubHost, port: hubPort });
+      void postSignal(signal, { host: hubHost, port: hubPort });
       return;
     }
     registry.ingest(signal);
   };
 
-  const safeOn = (eventName, listener) => {
+  const safeOn = (eventName: string, listener: (...args: unknown[]) => void): void => {
     if (typeof ctx?.on !== 'function') return;
     try {
       ctx.on(eventName, listener);
     } catch (err) {
-      logger.debug?.(`[agent-pet] Could not bind ${eventName}: ${err?.message ?? err}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.debug?.(`[agent-pet] Could not bind ${eventName}: ${msg}`);
     }
   };
 
-  // Bind DeepSeek Harness Cordis events via the DSH Provider translator
   safeOn('agent/assistant-stream', (payload) => {
     dispatchSignal(fromDshAssistantStream(payload));
   });
@@ -168,9 +190,9 @@ export function apply(ctx, config = {}) {
 
   safeOn('dispose', () => {
     if (remoteHubMode) {
-      postSignal({ agentId: 'deepseek-harness', event: 'disconnect' }, { host: hubHost, port: hubPort });
+      void postSignal({ agentId: 'deepseek-harness', event: 'disconnect' }, { host: hubHost, port: hubPort });
     }
-    hubServer?.stop();
+    void hubServer?.stop();
     consumer.dispose();
     registry.dispose();
   });
@@ -182,7 +204,7 @@ export function apply(ctx, config = {}) {
   };
 }
 
-function resolveLogger(ctx) {
+function resolveLogger(ctx: CordisContextLike): LoggerLike {
   if (typeof ctx?.logger === 'function') {
     try {
       return ctx.logger('agent-pet');
@@ -202,5 +224,11 @@ export {
   PetConsumer,
   DesktopPetBridge,
   DEFAULT_PET_CAPTIONS,
+  type AgentPhase,
+  type AgentActivity,
+  type AgentCapabilities,
+  type CanonicalAgentState,
+  type AgentSnapshot,
+  type PetAction,
 };
 export default { name, apply };

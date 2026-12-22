@@ -1,29 +1,34 @@
-/**
- * UI-agnostic single-Agent state normalizer.
- * Converts raw signals (`turn_start`, `thinking`, `tool_start`, `tool_end`,
- * `approval_requested`, `approval_resolved`, `responding`, `turn_end`, `error`)
- * into cleanly paced canonical `(phase, activity)` states with zero privacy leakage.
- */
+import type { AgentActivity, AgentPhase, AgentStateRecord, RawAgentSignal } from './types.js';
 
-const DEFAULT_OPTIONS = {
+export interface AgentStateMachineOptions {
   /** Minimum ms before switching between normal working states to avoid flicker */
-  minDwellMs: 1500,
+  minDwellMs?: number;
   /** Brief grace hold (ms) after a tool finishes before reverting to thinking */
-  toolReturnGraceMs: 480,
+  toolReturnGraceMs?: number;
   /** How long to hold `completed` before settling to `idle` */
-  completedDurationMs: 3800,
+  completedDurationMs?: number;
   /** How long to hold `error` before settling to `idle` */
+  errorDurationMs?: number;
+}
+
+const DEFAULT_OPTIONS: Required<AgentStateMachineOptions> = {
+  minDwellMs: 1500,
+  toolReturnGraceMs: 480,
+  completedDurationMs: 3800,
   errorDurationMs: 4200,
 };
 
-const URGENT_PHASES = new Set(['waiting_user', 'error', 'completed']);
+const URGENT_PHASES: ReadonlySet<AgentPhase> = new Set(['waiting_user', 'error', 'completed']);
+
+export interface ClassifiedTool {
+  phase: 'waiting_user' | 'working';
+  activity: Exclude<AgentActivity, null>;
+}
 
 /**
- * Classify an arbitrary tool name into a canonical UI-agnostic activity.
- * @param {string} toolName
- * @returns {{ phase: 'waiting_user' | 'working', activity: string }}
+ * Classify an arbitrary tool name into a canonical UI-agnostic `(phase, activity)` pair.
  */
-export function classifyToolActivity(toolName) {
+export function classifyToolActivity(toolName: string): ClassifiedTool {
   const lower = String(toolName || '').toLowerCase();
   if (/(ask_user|ask-user|confirm|approval|approve|permission)/.test(lower)) {
     return {
@@ -50,43 +55,30 @@ export function classifyToolActivity(toolName) {
 }
 
 export class AgentStateMachine {
-  /**
-   * @param {(state: {
-   *   phase: import('./types.js').AgentPhase,
-   *   activity: import('./types.js').AgentActivity,
-   *   activeTools: number,
-   *   pendingApprovals: number,
-   *   turn: number,
-   *   step: number,
-   *   since: number,
-   * }) => void} onChange
-   * @param {Partial<typeof DEFAULT_OPTIONS>} [options]
-   */
-  constructor(onChange, options = {}) {
+  private readonly onChange: (state: AgentStateRecord) => void;
+  private readonly options: Required<AgentStateMachineOptions>;
+
+  public phase: AgentPhase = 'idle';
+  public activity: AgentActivity = null;
+  public turn = 0;
+  public step = 0;
+  public since = Date.now();
+
+  public readonly activeTools = new Map<string, ClassifiedTool>();
+  public readonly pendingApprovals = new Map<string, { toolName: string; callId: string }>();
+
+  private _lastTransitionAt = 0;
+  private _queued: { phase: AgentPhase; activity: AgentActivity } | null = null;
+  private _dwellTimer: ReturnType<typeof setTimeout> | null = null;
+  private _graceTimer: ReturnType<typeof setTimeout> | null = null;
+  private _settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(onChange: (state: AgentStateRecord) => void, options: AgentStateMachineOptions = {}) {
     this.onChange = onChange;
     this.options = { ...DEFAULT_OPTIONS, ...options };
-
-    /** @type {import('./types.js').AgentPhase} */
-    this.phase = 'idle';
-    /** @type {import('./types.js').AgentActivity} */
-    this.activity = null;
-    this.turn = 0;
-    this.step = 0;
-    this.since = Date.now();
-
-    /** @type {Map<string, { phase: string, activity: string }>} */
-    this.activeTools = new Map();
-    /** @type {Map<string, { toolName: string, callId: string }>} */
-    this.pendingApprovals = new Map();
-
-    this._lastTransitionAt = 0;
-    this._queued = null;
-    this._dwellTimer = null;
-    this._graceTimer = null;
-    this._settleTimer = null;
   }
 
-  getState() {
+  getState(): AgentStateRecord {
     return {
       phase: this.phase,
       activity: this.activity,
@@ -98,11 +90,7 @@ export class AgentStateMachine {
     };
   }
 
-  /**
-   * Apply a normalized raw signal from any Agent provider.
-   * @param {Record<string, any>} signal
-   */
-  applySignal(signal) {
+  applySignal(signal: RawAgentSignal): void {
     if (!signal || typeof signal !== 'object') return;
     const type = String(signal.event || signal.type || '').toLowerCase();
 
@@ -137,21 +125,24 @@ export class AgentStateMachine {
         const toolName = String(signal.toolName ?? '');
         const callId = String(signal.callId ?? '');
         this.pendingApprovals.set(id, { toolName, callId });
-        const activity = signal.activity === 'question_asked' ? 'question_asked' : 'approval_required';
+        const activity: AgentActivity =
+          signal.activity === 'question_asked' ? 'question_asked' : 'approval_required';
         this._request('waiting_user', activity, { immediate: true });
         break;
       }
 
       case 'approval_resolved': {
         const id = signal.approvalId ?? signal.id ?? signal.callId;
-        let info = null;
+        let info: { toolName: string; callId: string } | undefined;
         if (id != null && this.pendingApprovals.has(String(id))) {
           info = this.pendingApprovals.get(String(id));
           this.pendingApprovals.delete(String(id));
         } else if (this.pendingApprovals.size > 0) {
           const firstKey = this.pendingApprovals.keys().next().value;
-          info = this.pendingApprovals.get(firstKey);
-          this.pendingApprovals.delete(firstKey);
+          if (firstKey !== undefined) {
+            info = this.pendingApprovals.get(firstKey);
+            this.pendingApprovals.delete(firstKey);
+          }
         }
 
         if (this.pendingApprovals.size > 0) {
@@ -175,7 +166,7 @@ export class AgentStateMachine {
           );
         } else if (this.activeTools.size > 0) {
           const next = this.activeTools.values().next().value;
-          this._request(next.phase, next.activity, { immediate: true });
+          if (next) this._request(next.phase, next.activity, { immediate: true });
         } else {
           this._request('thinking', null, { immediate: true });
         }
@@ -224,7 +215,7 @@ export class AgentStateMachine {
 
         if (this.activeTools.size > 0) {
           const next = this.activeTools.values().next().value;
-          this._request(next.phase, next.activity);
+          if (next) this._request(next.phase, next.activity);
         } else {
           this._scheduleToolReturnToThinking();
         }
@@ -261,7 +252,7 @@ export class AgentStateMachine {
         this._clearAllTimers();
         this.activeTools.clear();
         this.pendingApprovals.clear();
-        const errAct = signal.activity === 'tool_error' ? 'tool_error' : 'model_error';
+        const errAct: AgentActivity = signal.activity === 'tool_error' ? 'tool_error' : 'model_error';
         this._request('error', errAct, { immediate: true, force: true });
         this._scheduleSettle('idle', this.options.errorDurationMs);
         break;
@@ -290,11 +281,15 @@ export class AgentStateMachine {
     }
   }
 
-  dispose() {
+  dispose(): void {
     this._clearAllTimers();
   }
 
-  _request(nextPhase, nextActivity, opts = {}) {
+  private _request(
+    nextPhase: AgentPhase,
+    nextActivity: AgentActivity,
+    opts: { immediate?: boolean; force?: boolean } = {},
+  ): void {
     if (
       this.pendingApprovals.size > 0 &&
       nextPhase !== 'waiting_user' &&
@@ -351,7 +346,7 @@ export class AgentStateMachine {
     }
   }
 
-  _commit(nextPhase, nextActivity, opts = {}) {
+  private _commit(nextPhase: AgentPhase, nextActivity: AgentActivity, opts: { force?: boolean } = {}): void {
     if (!opts.force && this.phase === nextPhase && this.activity === nextActivity) {
       return;
     }
@@ -362,7 +357,7 @@ export class AgentStateMachine {
     this.onChange(this.getState());
   }
 
-  _scheduleToolReturnToThinking() {
+  private _scheduleToolReturnToThinking(): void {
     this._clearGraceTimer();
     if (!this.options.toolReturnGraceMs || this.options.toolReturnGraceMs <= 0) {
       this._request('thinking', null);
@@ -384,7 +379,7 @@ export class AgentStateMachine {
     this._graceTimer.unref?.();
   }
 
-  _scheduleSettle(targetPhase, delayMs) {
+  private _scheduleSettle(targetPhase: AgentPhase, delayMs: number): void {
     this._clearSettleTimer();
     this._settleTimer = setTimeout(() => {
       this._settleTimer = null;
@@ -394,28 +389,28 @@ export class AgentStateMachine {
     this._settleTimer.unref?.();
   }
 
-  _clearDwellTimer() {
+  private _clearDwellTimer(): void {
     if (this._dwellTimer) {
       clearTimeout(this._dwellTimer);
       this._dwellTimer = null;
     }
   }
 
-  _clearGraceTimer() {
+  private _clearGraceTimer(): void {
     if (this._graceTimer) {
       clearTimeout(this._graceTimer);
       this._graceTimer = null;
     }
   }
 
-  _clearSettleTimer() {
+  private _clearSettleTimer(): void {
     if (this._settleTimer) {
       clearTimeout(this._settleTimer);
       this._settleTimer = null;
     }
   }
 
-  _clearAllTimers() {
+  private _clearAllTimers(): void {
     this._clearDwellTimer();
     this._clearGraceTimer();
     this._clearSettleTimer();
