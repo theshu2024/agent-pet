@@ -41,7 +41,7 @@ public sealed class CyberCatCanvas : FrameworkElement
     public double FormationScale { get; set; } = 1.0;
     public double UserScale { get; set; } = 1.0;
     public bool ShowBubble { get; set; } = true;
-    public bool AlwaysShowBadge { get; set; }
+    public bool AlwaysShowBadge { get; set; } = true;
     public DateTime PettedUntil { get; set; } = DateTime.MinValue;
 
     private double _currentTime;

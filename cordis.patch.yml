@@ -4,6 +4,7 @@
       config:
         enabled: true
         showBubble: true
+        alwaysShowBadge: true
         alwaysOnTop: true
         scale: 1.0
         minDwellMs: 1500

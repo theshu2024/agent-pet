@@ -629,7 +629,7 @@ final class PetViewModel: ObservableObject {
     ]
     @Published var formationScale: Double = 1.0
     @Published var showBubble: Bool = true
-    @Published var alwaysShowBadge: Bool = false
+    @Published var alwaysShowBadge: Bool = true
     @Published var alwaysOnTop: Bool = true
     @Published var scale: CGFloat = 1.0
     @Published var pettedUntil: Date = .distantPast
@@ -1628,16 +1628,16 @@ struct CozyDeskCatCanvas: View {
     }
 
     private func drawDeskNameplate(in ctx: inout GraphicsContext, cx: CGFloat, y: CGFloat, badge: String, brandColor: Color, ink: Color) {
-        let plateW: CGFloat = max(44, CGFloat(badge.count) * 11.5 + 22)
-        let plateH: CGFloat = 15.5
+        let plateW: CGFloat = max(48, CGFloat(badge.count) * 12.0 + 24)
+        let plateH: CGFloat = 17.0
         let rect = CGRect(x: cx - plateW * 0.5, y: y - plateH * 0.5, width: plateW, height: plateH)
-        ctx.fill(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.95)))
-        ctx.stroke(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(brandColor), lineWidth: 1.3)
+        ctx.fill(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.96)))
+        ctx.stroke(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(brandColor), lineWidth: 1.5)
 
         // Colored dot + crisp label mounted on desk front
-        ctx.fill(Path(ellipseIn: CGRect(x: rect.minX + 6.5, y: y - 3, width: 6, height: 6)), with: .color(brandColor))
+        ctx.fill(Path(ellipseIn: CGRect(x: rect.minX + 7, y: y - 3.2, width: 6.4, height: 6.4)), with: .color(brandColor))
         let txt = Text(badge)
-            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .font(.system(size: 10.5, weight: .heavy, design: .rounded))
             .foregroundStyle(.white)
         ctx.draw(txt, at: CGPoint(x: cx + 4.5, y: y))
     }
@@ -2002,7 +2002,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
         bubbleItem.target = self
         menu.addItem(bubbleItem)
 
-        let badgeItem = NSMenuItem(title: "单宠时也显示工位名牌 (Always Show Badge)", action: #selector(toggleBadgeAction), keyEquivalent: "")
+        let badgeItem = NSMenuItem(title: "显示工位身份标识 (Show Agent Badge)", action: #selector(toggleBadgeAction), keyEquivalent: "")
         badgeItem.state = viewModel.alwaysShowBadge ? .on : .off
         badgeItem.target = self
         menu.addItem(badgeItem)

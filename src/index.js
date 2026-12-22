@@ -30,7 +30,7 @@ export function apply(ctx, config = {}) {
 
   const bridge = new DesktopPetBridge({
     showBubble: config.showBubble ?? true,
-    alwaysShowBadge: config.alwaysShowBadge ?? false,
+    alwaysShowBadge: config.alwaysShowBadge ?? true,
     alwaysOnTop: config.alwaysOnTop ?? true,
     scale: config.scale ?? 1.0,
     logger,

@@ -71,7 +71,7 @@ public partial class MainWindow : Window
         var current = PointToScreen(e.GetPosition(this));
         var dx = current.X - _mouseDownScreen.Value.X;
         var dy = current.Y - _mouseDownScreen.Value.Y;
-        if (Math.Hypot(dx, dy) > 4.0) _didDrag = true;
+        if (Math.Sqrt(dx * dx + dy * dy) > 4.0) _didDrag = true;
         if (_didDrag)
         {
             Left += dx;
@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         bubbleItem.Click += (_, _) => PetCanvas.ShowBubble = bubbleItem.IsChecked;
         menu.Items.Add(bubbleItem);
 
-        var badgeItem = new MenuItem { Header = "单宠时也显示身份徽章", IsCheckable = true, IsChecked = PetCanvas.AlwaysShowBadge };
+        var badgeItem = new MenuItem { Header = "显示工位身份标识", IsCheckable = true, IsChecked = PetCanvas.AlwaysShowBadge };
         badgeItem.Click += (_, _) => PetCanvas.AlwaysShowBadge = badgeItem.IsChecked;
         menu.Items.Add(badgeItem);
 

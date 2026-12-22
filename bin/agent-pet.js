@@ -69,7 +69,7 @@ async function runHub() {
 
   const bridge = new DesktopPetBridge({
     showBubble: true,
-    alwaysShowBadge: args.includes('--show-badge'),
+    alwaysShowBadge: !args.includes('--hide-badge'),
     alwaysOnTop: true,
     scale: 1.0,
     logger: console,
@@ -193,7 +193,7 @@ function runConnect(disconnect = false) {
 async function runDemo(multi = false) {
   const bridge = new DesktopPetBridge({
     showBubble: true,
-    alwaysShowBadge: multi,
+    alwaysShowBadge: true,
     alwaysOnTop: true,
     scale: 1.0,
     logger: console,

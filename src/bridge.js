@@ -221,7 +221,7 @@ export class DesktopPetBridge {
     this.send({
       kind: 'config',
       showBubble: this.options.showBubble ?? true,
-      alwaysShowBadge: this.options.alwaysShowBadge ?? false,
+      alwaysShowBadge: this.options.alwaysShowBadge ?? true,
       alwaysOnTop: this.options.alwaysOnTop ?? true,
       scale: this.options.scale ?? 1.0,
     });
