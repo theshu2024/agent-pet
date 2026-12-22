@@ -1,126 +1,91 @@
-# agent-pet 🐱⚡
+# agent-pet 🐱💻
 
-A high-performance, cross-platform (**macOS + Windows**) Multi-Agent desktop pet — starting with **DeepSeek Harness (`@deepseek-ai/dsh`)** and ready for zero-friction onboarding of **WorkBuddy**, **Codex CLI**, **豆包工作**, **Claude Code**, and **Cursor**.
-
-> **Performance-First Native Architecture:**  
-> - **macOS**: Native `AppKit + SwiftUI` single binary (~330 KB, ~20 MB RAM, 60fps Metal/CoreAnimation)  
-> - **Windows**: Native `.NET 8 WPF` single-file `AgentPet.exe` (zero WebView/Electron bloat)  
-> - **Shared Multi-Agent Hub**: Zero-dependency `AEP v1` local HTTP Hub (`127.0.0.1:47291`)
+A high-performance, cross-platform (**macOS + Windows**) **Monorepo** separating:
+1. **`@agent-pet/agent-state`** (`packages/agent-state`) — A **UI-agnostic universal local AI Agent state SDK & SSE Hub** that normalizes hooks/events from DeepSeek Harness, WorkBuddy, Codex, 豆包工作, Claude Code, and Cursor into 9 clean canonical phases (`idle`, `listening`, `thinking`, `working`, `waiting_user`, `responding`, `completed`, `error`, `offline`) + granular activities.
+2. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — A **Cozy Desk Kitten** desktop companion built purely on top of `@agent-pet/agent-state`, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`**!
 
 ---
 
-## ✨ Key Features
+## 🏗️ Monorepo Architecture
 
-- **Same-Anchor Multi-Pet Formations (同位置多宠自动编队 + 身份徽章)**:
-  When multiple Agents work concurrently, all pets stay cleanly in the **same desktop spot**, smoothly shrinking into neat formations with brand-colored collars & identity badges (`DS`, `CX`, `WB`, `豆包`, `CC`, `CU`):
-  - **1 Agent**: Full-size (`1.0x`) solo Cyber Cat
-  - **2 Agents**: Side-by-side duo (`0.72x`)
-  - **3 Agents**: **品字型** pyramid (`0.60x`, with any `waiting_approval` pet automatically promoted to top center!)
-  - **4 Agents**: **田字型** 2×2 grid (`0.55x`)
-  - **5–6 Agents**: Tidy 2-row formation (`0.48x–0.46x`)
-- **60fps Smooth Skeletal Interpolation**: Every joint (body lean, squash-and-stretch, ears, articulated paws), neon glow color, floating prop, and formation slot smoothly glides via exponential damping.
-- **Anti-Flicker Action Pacing**: Configurable `minDwellMs` (`1500ms`) & `toolReturnGraceMs` (`480ms`) keep work actions calm and readable while urgent states (`waiting_approval`, `error`, `done`) preempt immediately.
-- **Dedicated User Approval State (`waiting_approval`)**: Immediately raises both paws waving with sparkly puppy eyes, warm orange shield badge, and floor ripple so you never miss an approval prompt!
-- **Privacy-First**: Only transmits abstract action states (never sends chat prompts, chain-of-thought text, or source code).
+```text
+[DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
+                             │  Providers (Cordis / Hooks / Webhook)
+                             ▼
+            packages/agent-state (@agent-pet/agent-state)
+              • 9 Canonical Phases + Granular Activities (zero UI logic)
+              • Anti-flicker pacing, approval preemption, privacy-safe
+              • Local HTTP + One-to-Many SSE Hub (http://127.0.0.1:47291/v1/stream)
+                    │                         │
+          (Consume via SDK/SSE)      (Consume via SDK/SSE)
+                    ▼                         ▼
+     packages/pet-consumer          Any Other Consumer!
+   (Cozy Desk Kitten: macOS/Win)   (Notifications, Menu Bar, CLI stream, Hardware)
+```
+
+See [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md) for the full design.
 
 ---
 
-## 🚀 Quick Start
+## ✨ Desk Kitten Highlights
 
-### 1. DeepSeek Harness (Desktop Client / Web)
+- **Warm Cozy Office Kitten**: Fluffy illustrated cat sitting on a cushioned wooden stool behind an oak desk with a laptop, steaming ceramic mug, potted succulent, and desk-mounted Agent nameplate (`● DS`, `● WB`, `● CX`, `● 豆包`, `● CC`, `● CU`).
+- **Unified Multi-Pet Studio**: Multiple concurrent Agents stay together on one stitched studio rug, smoothly scaling into cohesive formations (2 side-by-side, 3 **品字型** with `waiting_user` promoted to top center, 4 **田字型**, 5–6 studio grid).
+- **Dedicated Approval Pose (`waiting_user`)**: Raises both fluffy paws waving eagerly with starry eyes and a warm floor ripple whenever any Agent awaits your permission.
+
+---
+
+## 🚀 Quick Start (DeepSeek Harness)
 
 ```bash
-# Desktop client (recommended)
+# Install into DeepSeek Harness Desktop Client (local path or GitHub)
 dsh plugin --profile desktop add github:theshu2024/agent-pet
 
-# Or local path
+# Or local path for development
 dsh plugin --profile desktop add file:/path/to/agent-pet
 ```
 
-When DeepSeek Harness starts, `agent-pet` automatically wakes up the Cyber Cat AND opens the local Multi-Agent Hub (`127.0.0.1:47291`) so other agents can join the exact same pet formation!
+### Live Test Non-Pet Consumers Alongside DSH!
 
-### 2. Zero-Friction Multi-Agent Setup (WorkBuddy / Codex / Claude Code / Cursor)
+While DeepSeek Harness is running with `agent-pet`, open any terminal to see the live canonical SSE state stream from `@agent-pet/agent-state`:
 
 ```bash
-# Scan installed Agents on macOS or Windows
-npx agent-pet setup
+npm run stream
+```
 
-# One-click connect (auto-backs up existing config to .agent-pet.bak)
-npx agent-pet connect workbuddy
+Or simulate another Agent joining your DSH kitten in a multi-pet studio formation:
+
+```bash
+curl -X POST http://127.0.0.1:47291/v1/signals \
+  -H 'Content-Type: application/json' \
+  -d '{"agentId":"codex","event":"tool_start","toolName":"edit_file"}'
+```
+
+---
+
+## 🔌 Zero-Friction Multi-Agent CLI
+
+```bash
+npm run setup                     # Scan installed Agents on macOS/Windows
+npx agent-pet connect workbuddy   # One-click inject hooks (with .bak backup)
 npx agent-pet connect codex
 npx agent-pet connect claude-code
 npx agent-pet connect cursor
-
-# Cleanly remove hooks anytime without touching your own hooks
-npx agent-pet disconnect codex
+npm run hub                       # Run standalone Hub + Desk Kitty without DSH
+npm run demo                      # Single-pet full action demo
+npm run demo:multi                # Multi-pet studio formation demo (1->2->3品字型->4田字型)
 ```
 
-### 3. Standalone Persistent Multi-Agent Hub (Use Without DSH)
+---
+
+## 🧪 Testing & Native Builds
 
 ```bash
-npm run hub
+npm test          # Run full monorepo unit test suite
+npm run build     # Build native macOS Swift or Windows WPF binary
 ```
 
-Any tool (including **豆包工作** or custom agents) can push `AEP v1` events to `POST http://127.0.0.1:47291/v1/events`:
-
-```bash
-curl -X POST http://127.0.0.1:47291/v1/events \
-  -H 'Content-Type: application/json' \
-  -d '{"source":"doubao-work","event":"thinking"}'
-```
-
----
-
-## 🎮 Interactive Demos (No API Key Needed)
-
-```bash
-# Single Cyber Cat full action showcase (incl. waiting_approval, coding, sleeping)
-npm run demo
-
-# Multi-Pet same-anchor formation showcase (1 -> 2 -> 3品字型 -> 4田字型 -> 1)
-npm run demo:multi
-```
-
-*(You can also trigger both demos anytime from the right-click menu or macOS Menu Bar icon!)*
-
----
-
-## 🖥️ Windows & macOS Native Builds
-
-- **macOS**: Compiles automatically via `swiftc` (`npm run build:mac` → `macos/bin/agent-pet`).
-- **Windows**: Native `.NET 8 WPF` app located in [windows/AgentPetWin/](windows/AgentPetWin/). Run `npm run build` on Windows (requires .NET 8 SDK) or grab the prebuilt `AgentPet.exe` artifact from GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)).
-
----
-
-## ⚙️ Configuration
-
-Customize pacing, captions, or Hub settings in your `cordis.patch.yml`:
-
-```yaml
-- patch:
-    agent-pet:
-      enabled: true
-      showBubble: true
-      alwaysShowBadge: false
-      alwaysOnTop: true
-      scale: 1.0
-      enableHub: true
-      hubPort: 47291
-      minDwellMs: 1500
-      toolReturnGraceMs: 480
-      sleepAfterMs: 45000
-      captions:
-        waiting_approval: "等你点允许哦~"
-        thinking: "烧脑思考中..."
-        coding: "疯狂敲代码中..."
-        done: "搞定啦！"
-```
-
----
-
-## 🗺️ Roadmap
-
-See [docs/plans/roadmap-windows-and-multi-agent.md](docs/plans/roadmap-windows-and-multi-agent.md).
+GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) automatically tests Node.js on macOS + Windows and builds both native binaries.
 
 ## 📄 License
 

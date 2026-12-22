@@ -1,0 +1,168 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  AgentStateMachine,
+  AgentStateRegistry,
+  classifyToolActivity,
+  detectInstalledProviders,
+  fromDshApprovalAsked,
+  fromDshApprovalDecided,
+  fromDshAssistantStream,
+  fromDshSessionEvent,
+  installProviderHooks,
+  resolveProviderMeta,
+  translateHookToSignal,
+  uninstallProviderHooks,
+} from '../packages/agent-state/src/index.js';
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+describe('@agent-pet/agent-state — canonical model & providers', () => {
+  it('classifies tools into UI-agnostic canonical (phase, activity) pairs', () => {
+    assert.deepEqual(classifyToolActivity('ask_user_question'), { phase: 'waiting_user', activity: 'question_asked' });
+    assert.deepEqual(classifyToolActivity('bash'), { phase: 'working', activity: 'running_cmd' });
+    assert.deepEqual(classifyToolActivity('read_file'), { phase: 'working', activity: 'reading' });
+    assert.deepEqual(classifyToolActivity('edit_file'), { phase: 'working', activity: 'editing' });
+    assert.deepEqual(classifyToolActivity('search_web'), { phase: 'working', activity: 'searching' });
+    assert.deepEqual(classifyToolActivity('invoke_subagent'), { phase: 'working', activity: 'delegating' });
+    assert.deepEqual(classifyToolActivity('mcp_custom'), { phase: 'working', activity: 'calling_tool' });
+  });
+
+  it('resolves known provider metadata & capabilities cleanly', () => {
+    const dsh = resolveProviderMeta('deepseek-harness');
+    assert.equal(dsh.shortBadge, 'DS');
+    assert.equal(dsh.capabilities.approval, true);
+    assert.equal(resolveProviderMeta('workbuddy').shortBadge, 'WB');
+    assert.equal(resolveProviderMeta('codex').shortBadge, 'CX');
+    assert.equal(resolveProviderMeta('doubao-work').shortBadge, '豆包');
+  });
+
+  it('normalizes DSH Cordis events without leaking raw thinking or reply text', () => {
+    const sig1 = fromDshAssistantStream({
+      frame: { kind: 'chunk', chunk: { type: 'reasoning-delta', index: 0, text: 'TOP SECRET THOUGHT' } },
+    });
+    assert.deepEqual(sig1, { agentId: 'deepseek-harness', event: 'thinking' });
+    assert.equal(JSON.stringify(sig1).includes('TOP SECRET'), false);
+
+    const sig2 = fromDshSessionEvent({
+      type: 'tool/call',
+      data: { callId: 'c1', name: 'bash', arguments: '{"command":"cat /etc/passwd"}' },
+    });
+    assert.deepEqual(sig2, { agentId: 'deepseek-harness', event: 'tool_start', callId: 'c1', toolName: 'bash' });
+    assert.equal(JSON.stringify(sig2).includes('/etc/passwd'), false);
+
+    assert.equal(fromDshApprovalAsked({ id: 'a1', toolName: 'bash' }).event, 'approval_requested');
+    assert.equal(fromDshApprovalDecided({ id: 'a1', outcome: 'allowed-once' }).event, 'approval_resolved');
+  });
+
+  it('translates Codex, WorkBuddy, Claude Code, and Cursor hooks into canonical signals', () => {
+    assert.equal(
+      translateHookToSignal('codex', { hook_event_name: 'PermissionRequest', tool_name: 'bash' }).event,
+      'approval_requested',
+    );
+    assert.equal(
+      translateHookToSignal('workbuddy', { hook_event_name: 'Notification', notification_type: 'permission_prompt' }).event,
+      'approval_requested',
+    );
+    assert.deepEqual(
+      translateHookToSignal('cursor', { hook_event_name: 'beforeShellExecution' }),
+      { agentId: 'cursor', source: 'cursor', event: 'tool_start', toolName: 'bash' },
+    );
+  });
+});
+
+describe('@agent-pet/agent-state — state machine & one-to-many registry', () => {
+  it('enforces minDwellMs for normal work while preempting immediately on waiting_user', async () => {
+    const history = [];
+    const sm = new AgentStateMachine((st) => history.push(st), {
+      minDwellMs: 120,
+      toolReturnGraceMs: 40,
+    });
+
+    sm.applySignal({ event: 'turn_start' });
+    assert.equal(history.at(-1).phase, 'listening');
+
+    // Rapid work signals coalesce until minDwellMs elapses
+    sm.applySignal({ event: 'thinking' });
+    sm.applySignal({ event: 'tool_start', callId: 't1', toolName: 'edit_file' });
+    assert.equal(history.length, 1);
+
+    await wait(160);
+    assert.equal(history.at(-1).phase, 'working');
+    assert.equal(history.at(-1).activity, 'editing');
+
+    // Approval preempts immediately!
+    sm.applySignal({ event: 'approval_requested', approvalId: 'a1', toolName: 'bash' });
+    assert.equal(history.at(-1).phase, 'waiting_user');
+    assert.equal(history.at(-1).activity, 'approval_required');
+
+    // Resolving approval resumes the approved tool immediately
+    sm.applySignal({ event: 'approval_resolved', approvalId: 'a1', outcome: 'allowed', toolName: 'bash' });
+    assert.equal(history.at(-1).phase, 'working');
+    assert.equal(history.at(-1).activity, 'running_cmd');
+
+    sm.dispose();
+  });
+
+  it('fans out canonical snapshots to multiple independent subscribers & prioritizes waiting_user', () => {
+    const registry = new AgentStateRegistry({
+      machineOptions: { minDwellMs: 0, toolReturnGraceMs: 0 },
+    });
+
+    const consumerA = [];
+    const consumerB = [];
+    const unsubA = registry.subscribe((snap) => consumerA.push(snap));
+    const unsubB = registry.subscribe((snap) => consumerB.push(snap));
+
+    registry.ensureAgent('deepseek-harness', { sticky: true });
+    registry.ingest({ agentId: 'deepseek-harness', event: 'thinking' });
+    registry.ingest({ agentId: 'workbuddy', event: 'approval_requested', approvalId: 'wb1', toolName: 'bash' });
+
+    assert.equal(consumerA.length, consumerB.length);
+    const snap = consumerA.at(-1);
+    assert.equal(snap.agents.length, 2);
+    // WorkBuddy needing approval is promoted to primary (index 0)
+    assert.equal(snap.primaryAgentId, 'workbuddy');
+    assert.equal(snap.agents[0].phase, 'waiting_user');
+    assert.equal(snap.agents[1].phase, 'thinking');
+
+    unsubA();
+    unsubB();
+    registry.dispose();
+  });
+
+  it('idempotently installs, backs up, preserves user hooks, and uninstalls cleanly', () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), 'agent-state-setup-test-'));
+    try {
+      const wbDir = join(fakeHome, '.workbuddy');
+      mkdirSync(wbDir, { recursive: true });
+      const settingsPath = join(wbDir, 'settings.json');
+      writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: { Stop: [{ matcher: '', hooks: [{ type: 'command', command: 'echo keep-me' }] }] },
+        }),
+      );
+
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy').connected, false);
+      assert.equal(installProviderHooks('workbuddy', { home: fakeHome }).ok, true);
+      assert.equal(installProviderHooks('workbuddy', { home: fakeHome }).ok, true);
+      assert.equal(existsSync(`${settingsPath}.agent-pet.bak`), true);
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy').connected, true);
+
+      const res = uninstallProviderHooks('workbuddy', { home: fakeHome });
+      assert.equal(res.ok, true);
+      assert.ok(res.removed >= 7);
+      const after = JSON.parse(readFileSync(settingsPath, 'utf8'));
+      assert.equal(after.hooks.Stop.length, 1);
+      assert.equal(after.hooks.Stop[0].hooks[0].command, 'echo keep-me');
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+});

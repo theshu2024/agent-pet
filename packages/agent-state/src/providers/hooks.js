@@ -1,19 +1,16 @@
 /**
- * Universal Hook-to-AEP v1 translator.
- * Converts native hook payloads from Codex CLI, WorkBuddy, Claude Code,
- * Cursor, Doubao Work, and generic webhooks into privacy-safe AEP v1 events.
+ * Universal Hook-to-Signal provider translator.
+ * Converts native hook JSON payloads from WorkBuddy, Codex CLI, Claude Code,
+ * Cursor, Doubao Work, and generic webhooks into canonical RawAgentSignals.
  */
 
 /**
- * Translate a raw hook payload + optional CLI event hint into an AEP v1 event.
- * Never retains prompt text, source code, or sensitive arguments.
- *
  * @param {string} source e.g. 'codex' | 'workbuddy' | 'claude-code' | 'cursor' | 'doubao-work'
  * @param {any} payload Raw JSON object passed by the agent hook (e.g. via stdin)
  * @param {{ eventHint?: string, toolHint?: string }} [hints]
  * @returns {Record<string, unknown> | null}
  */
-export function translateHookPayload(source, payload = {}, hints = {}) {
+export function translateHookToSignal(source, payload = {}, hints = {}) {
   const data = payload && typeof payload === 'object' ? payload : {};
   const rawEvent = String(
     hints.eventHint ??
@@ -38,13 +35,13 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
   const sessionId = data.session_id ?? data.sessionId ?? data.thread_id ?? undefined;
 
   const base = {
+    agentId: source,
     source,
     ...(sessionId ? { sessionId: String(sessionId) } : {}),
     ...(callId ? { callId: String(callId) } : {}),
     ...(toolName ? { toolName } : {}),
   };
 
-  // Session lifecycle
   if (lower === 'sessionstart' || lower === 'session_start' || lower === 'session.created') {
     return { ...base, event: 'idle' };
   }
@@ -52,7 +49,6 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
     return { ...base, event: 'session_end' };
   }
 
-  // Prompt / turn start
   if (
     lower === 'userpromptsubmit' ||
     lower === 'beforesubmitprompt' ||
@@ -62,22 +58,20 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
     return { ...base, event: 'turn_start' };
   }
 
-  // Model thinking
   if (lower === 'premodelrequest' || lower === 'thinking' || lower === 'step_start') {
     return { ...base, event: 'thinking' };
   }
 
-  // Permission / approval / user input waiting
   if (
     lower === 'permissionrequest' ||
     lower === 'approval_requested' ||
     lower === 'approval_asked' ||
-    lower === 'waiting_approval'
+    lower === 'waiting_approval' ||
+    lower === 'waiting_user'
   ) {
     return { ...base, event: 'approval_requested' };
   }
 
-  // WorkBuddy / Claude Code Notification hook (often fires when waiting for permission/input)
   if (lower === 'notification') {
     const notifType = String(data.notification_type ?? data.notificationType ?? data.title ?? '').toLowerCase();
     if (/(permission|approval|confirm|idle_prompt|waiting|input|question|授权|确认)/.test(notifType) || !notifType) {
@@ -90,7 +84,6 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
     return { ...base, event: 'approval_resolved', outcome: data.outcome ?? 'allowed' };
   }
 
-  // Tool calls (PreToolUse / Cursor beforeShellExecution / etc.)
   if (
     lower === 'pretooluse' ||
     lower === 'tool_start' ||
@@ -112,7 +105,6 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
     return { ...base, event: 'tool_start', toolName: 'edit_file' };
   }
 
-  // Tool completion
   if (
     lower === 'posttooluse' ||
     lower === 'tool_end' ||
@@ -132,12 +124,11 @@ export function translateHookPayload(source, payload = {}, hints = {}) {
     return { ...base, event: 'error' };
   }
 
-  // Responding / completion
   if (lower === 'postmodelrequest' || lower === 'afteragentresponse' || lower === 'responding') {
     return { ...base, event: 'responding' };
   }
 
-  if (lower === 'stop' || lower === 'turn_end' || lower === 'done' || lower === 'agent-turn-complete') {
+  if (lower === 'stop' || lower === 'turn_end' || lower === 'done' || lower === 'completed' || lower === 'agent-turn-complete') {
     return { ...base, event: 'turn_end', outcome: 'completed' };
   }
 

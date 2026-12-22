@@ -1,8 +1,11 @@
 {
   "name": "agent-pet",
-  "version": "0.2.0",
-  "description": "Cross-platform (macOS + Windows) Multi-Agent desktop pet — starts with DeepSeek Harness & connects WorkBuddy, Codex, Doubao Work, Claude Code, Cursor into one silky-smooth Cyber Cat huddle.",
+  "version": "0.3.0",
+  "description": "Monorepo for @agent-pet/agent-state (universal local AI Agent state SDK & SSE Hub) and @agent-pet/pet-consumer (macOS + Windows Cozy Desk Kitten).",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
   "bin": {
@@ -11,6 +14,7 @@
   "files": [
     "src/",
     "bin/",
+    "packages/",
     "macos/AgentPet.swift",
     "windows/AgentPetWin/",
     "cordis.patch.yml",
@@ -30,6 +34,7 @@
     "build": "node ./bin/agent-pet.js build",
     "build:mac": "node ./bin/agent-pet.js build",
     "hub": "node ./bin/agent-pet.js hub",
+    "stream": "node ./bin/agent-pet.js stream",
     "setup": "node ./bin/agent-pet.js setup",
     "demo": "node ./bin/agent-pet.js demo",
     "demo:multi": "node ./bin/agent-pet.js demo-multi",
@@ -40,13 +45,13 @@
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
+    "agent-state",
     "codex",
     "workbuddy",
     "doubao",
     "claude-code",
     "cursor",
     "desktop-pet",
-    "cyber-cat",
     "macos",
     "windows"
   ],

@@ -6,16 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const PACKAGE_ROOT = resolve(__dirname, '..');
-export const SWIFT_SOURCE_PATH = join(PACKAGE_ROOT, 'macos', 'AgentPet.swift');
-export const MAC_BINARY_PATH = join(PACKAGE_ROOT, 'macos', 'bin', 'agent-pet');
-export const WIN_CSPROJ_PATH = join(PACKAGE_ROOT, 'windows', 'AgentPetWin', 'AgentPetWin.csproj');
-export const WIN_BINARY_PATH = join(PACKAGE_ROOT, 'windows', 'bin', 'AgentPet.exe');
+export const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+export const SWIFT_SOURCE_PATH = join(REPO_ROOT, 'macos', 'AgentPet.swift');
+export const MAC_BINARY_PATH = join(REPO_ROOT, 'macos', 'bin', 'agent-pet');
+export const WIN_CSPROJ_PATH = join(REPO_ROOT, 'windows', 'AgentPetWin', 'AgentPetWin.csproj');
+export const WIN_BINARY_PATH = join(REPO_ROOT, 'windows', 'bin', 'AgentPet.exe');
 
-/**
- * Check whether the compiled macOS binary exists and is newer than the Swift source.
- * @returns {boolean}
- */
 export function isMacBinaryUpToDate() {
   if (!existsSync(MAC_BINARY_PATH) || !existsSync(SWIFT_SOURCE_PATH)) {
     return false;
@@ -25,18 +21,10 @@ export function isMacBinaryUpToDate() {
   return binStat.mtimeMs >= srcStat.mtimeMs;
 }
 
-/**
- * Compile `macos/AgentPet.swift` into a native macOS binary using `swiftc`.
- * @param {{ force?: boolean, logger?: { info?: Function, warn?: Function, error?: Function } }} [options]
- * @returns {{ ok: boolean, binaryPath?: string, reason?: string }}
- */
 export function ensureMacBinary(options = {}) {
   const { force = false, logger = console } = options;
   if (process.platform !== 'darwin') {
-    return {
-      ok: false,
-      reason: `macOS binary build requires macOS (detected: ${process.platform}).`,
-    };
+    return { ok: false, reason: `macOS binary build requires macOS (detected: ${process.platform}).` };
   }
 
   if (!force && isMacBinaryUpToDate()) {
@@ -46,7 +34,7 @@ export function ensureMacBinary(options = {}) {
   mkdirSync(dirname(MAC_BINARY_PATH), { recursive: true });
   const moduleCacheDir = join(tmpdir(), 'agent-pet-swift-module-cache');
   mkdirSync(moduleCacheDir, { recursive: true });
-  logger.info?.('[agent-pet] Compiling native macOS Cyber Cat binary (first-time setup)...');
+  logger.info?.('[agent-pet] Compiling native macOS Desk Kitty binary (first-time setup)...');
 
   const result = spawnSync(
     'swiftc',
@@ -83,18 +71,10 @@ export function ensureMacBinary(options = {}) {
   return { ok: true, binaryPath: MAC_BINARY_PATH };
 }
 
-/**
- * Ensure native Windows WPF binary (`windows/bin/AgentPet.exe`) exists, publishing via `dotnet` if needed.
- * @param {{ force?: boolean, logger?: { info?: Function, warn?: Function, error?: Function } }} [options]
- * @returns {{ ok: boolean, binaryPath?: string, reason?: string }}
- */
 export function ensureWinBinary(options = {}) {
   const { force = false, logger = console } = options;
   if (process.platform !== 'win32') {
-    return {
-      ok: false,
-      reason: `Windows binary build requires Windows (detected: ${process.platform}).`,
-    };
+    return { ok: false, reason: `Windows binary build requires Windows (detected: ${process.platform}).` };
   }
 
   if (!force && existsSync(WIN_BINARY_PATH)) {
@@ -102,7 +82,7 @@ export function ensureWinBinary(options = {}) {
   }
 
   mkdirSync(dirname(WIN_BINARY_PATH), { recursive: true });
-  logger.info?.('[agent-pet] Publishing native Windows WPF Cyber Cat binary (first-time setup)...');
+  logger.info?.('[agent-pet] Publishing native Windows WPF Desk Kitty binary (first-time setup)...');
 
   const result = spawnSync(
     'dotnet',
@@ -137,10 +117,6 @@ export function ensureWinBinary(options = {}) {
   return { ok: true, binaryPath: WIN_BINARY_PATH };
 }
 
-/**
- * Resolve & build the native desktop pet binary for the current OS (macOS or Windows).
- * @param {{ force?: boolean, logger?: any }} [options]
- */
 export function ensureNativeBinary(options = {}) {
   if (process.platform === 'darwin') return ensureMacBinary(options);
   if (process.platform === 'win32') return ensureWinBinary(options);
@@ -150,21 +126,7 @@ export function ensureNativeBinary(options = {}) {
   };
 }
 
-/**
- * Manages lifecycle and NDJSON stdin/stdout IPC with the native macOS / Windows Cyber Cat renderer.
- */
 export class DesktopPetBridge {
-  /**
-   * @param {{
-   *   showBubble?: boolean,
-   *   alwaysShowBadge?: boolean,
-   *   alwaysOnTop?: boolean,
-   *   scale?: number,
-   *   logger?: { info?: Function, warn?: Function, error?: Function, debug?: Function },
-   *   onInteraction?: (event: any) => void,
-   *   onExit?: (code: number | null, signal: string | null) => void,
-   * }} [options]
-   */
   constructor(options = {}) {
     this.options = options;
     this.logger = options.logger ?? console;
@@ -173,10 +135,6 @@ export class DesktopPetBridge {
     this._pending = [];
   }
 
-  /**
-   * Start the native macOS or Windows Cyber Cat process.
-   * @returns {boolean}
-   */
   start() {
     if (this.disposed) return false;
     if (this.child && !this.child.killed) return true;
@@ -233,10 +191,6 @@ export class DesktopPetBridge {
     return true;
   }
 
-  /**
-   * Send a single NDJSON message (`roster`, `state`, `config`, `pet`, `quit`) to the pet renderer.
-   * @param {Record<string, unknown>} payload
-   */
   send(payload) {
     if (this.disposed) return;
     if (!this.child || !this.child.stdin || this.child.stdin.destroyed) {
@@ -252,9 +206,6 @@ export class DesktopPetBridge {
     }
   }
 
-  /**
-   * Cleanly shut down the native desktop pet process.
-   */
   dispose() {
     this.disposed = true;
     const child = this.child;
