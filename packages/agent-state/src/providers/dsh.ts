@@ -11,6 +11,8 @@ function asRecord(val: unknown): UnknownRecord {
 export function fromDshSessionEvent(event: unknown): RawAgentSignal | null {
   if (!event || typeof event !== 'object') return null;
   const ev = event as UnknownRecord;
+  // Ignore compaction/pruning replacement copies on the model surface
+  if (ev.surfaceOp === 'replace') return null;
   const type = String(ev.type ?? '');
   const data = asRecord(ev.data ?? ev);
 
@@ -22,8 +24,18 @@ export function fromDshSessionEvent(event: unknown): RawAgentSignal | null {
         turn: typeof data.turn === 'number' ? data.turn : undefined,
       };
 
-    case 'user/message':
+    case 'user/message': {
+      // DSH injects synthetic user/message events (e.g. source.kind === "runtime-context")
+      // inside step() before model requests; ignore non-human messages so they never
+      // reset active state mid-turn.
+      const msg = asRecord(data.message ?? data);
+      const source = asRecord(msg.source ?? data.source);
+      const sourceKind = source.kind != null ? String(source.kind) : '';
+      if (sourceKind && sourceKind !== 'user' && sourceKind !== 'human') {
+        return null;
+      }
       return { agentId: SOURCE, event: 'listening' };
+    }
 
     case 'step/start':
       return {
@@ -46,21 +58,33 @@ export function fromDshSessionEvent(event: unknown): RawAgentSignal | null {
         toolName: String(data.name ?? data.toolName ?? 'tool'),
       };
 
-    case 'tool/result':
+    case 'tool/result': {
+      // Real DSH tool/result wraps the tool message in data.message:
+      // { turn, step, message: { role: 'tool', source: { kind: 'tool', callId }, toolCallId, isError, ... }, error?, meta? }
+      const msg = asRecord(data.message);
+      const msgSource = asRecord(msg.source);
+      const rawCallId = data.callId ?? msg.toolCallId ?? msgSource.callId ?? data.toolCallId;
+      const rawName = data.name ?? data.toolName ?? msg.toolName ?? msg.name;
+      const isError = Boolean(data.isError ?? msg.isError ?? data.error);
       return {
         agentId: SOURCE,
         event: 'tool_end',
-        callId: data.callId != null ? String(data.callId) : undefined,
-        toolName: String(data.name ?? data.toolName ?? 'tool'),
-        isError: Boolean(data.isError ?? data.error),
+        ...(rawCallId != null && String(rawCallId) !== '' ? { callId: String(rawCallId) } : {}),
+        toolName: String(rawName ?? 'tool'),
+        isError,
       };
+    }
 
     case 'assistant/message': {
-      const blocks = Array.isArray(data.content)
-        ? data.content
-        : Array.isArray(data.blocks)
-          ? data.blocks
-          : [];
+      // Real DSH assistant/message wraps blocks in data.message.content
+      const msg = asRecord(data.message);
+      const blocks = Array.isArray(msg.content)
+        ? msg.content
+        : Array.isArray(data.content)
+          ? data.content
+          : Array.isArray(data.blocks)
+            ? data.blocks
+            : [];
       const hasToolCall = blocks.some((b) => {
         const rec = asRecord(b);
         return rec.type === 'tool-call' || rec.type === 'tool_use';

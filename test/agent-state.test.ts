@@ -139,16 +139,108 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
     assert.equal(registry.getSnapshot().agents[0].activity, 'running_cmd');
 
-    // Authoritative durable tool/call + tool/result with real callId
-    registry.ingest(fromDshSessionEvent({ type: 'tool/call', data: { callId: 'call_real_1', name: 'bash' } })!);
+    // Authoritative durable tool/call + REAL nested DSH tool/result payload
+    registry.ingest(
+      fromDshSessionEvent({
+        type: 'tool/call',
+        data: { turn: 1, step: 1, callId: 'call_real_1', name: 'bash', arguments: '{"command":"ls"}' },
+      })!,
+    );
     assert.equal(registry.getSnapshot().agents[0].activeTools, 1);
 
-    registry.ingest(fromDshSessionEvent({ type: 'tool/result', data: { callId: 'call_real_1', name: 'bash', isError: false } })!);
+    // Real DSH tool/result wraps toolCallId, source.callId, and isError inside data.message
+    const realResultSig = fromDshSessionEvent({
+      type: 'tool/result',
+      surfaceOp: 'append',
+      data: {
+        turn: 1,
+        step: 1,
+        message: {
+          id: 'msg_tool_1',
+          role: 'tool',
+          source: { kind: 'tool', callId: 'call_real_1' },
+          toolCallId: 'call_real_1',
+          content: [{ type: 'text', text: 'ok' }],
+          isError: false,
+        },
+        meta: { exitCode: 0 },
+      },
+    })!;
+    assert.equal(realResultSig.callId, 'call_real_1');
+    assert.equal(realResultSig.isError, false);
+    registry.ingest(realResultSig);
     assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
 
     await wait(70);
     assert.equal(registry.getSnapshot().agents[0].phase, 'thinking');
     assert.equal(registry.getSnapshot().agents[0].activity, null);
+
+    // Real nested DSH tool/result with isError: true surfaces tool_error
+    registry.ingest(
+      fromDshSessionEvent({
+        type: 'tool/call',
+        data: { turn: 1, step: 2, callId: 'call_real_err', name: 'bash' },
+      })!,
+    );
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 1);
+    const errResultSig = fromDshSessionEvent({
+      type: 'tool/result',
+      surfaceOp: 'append',
+      data: {
+        turn: 1,
+        step: 2,
+        message: {
+          id: 'msg_tool_err',
+          role: 'tool',
+          source: { kind: 'tool', callId: 'call_real_err' },
+          toolCallId: 'call_real_err',
+          content: [{ type: 'text', text: 'boom' }],
+          isError: true,
+        },
+      },
+    })!;
+    assert.equal(errResultSig.callId, 'call_real_err');
+    assert.equal(errResultSig.isError, true);
+    registry.ingest(errResultSig);
+    assert.equal(registry.getSnapshot().agents[0].activeTools, 0);
+    assert.equal(registry.getSnapshot().agents[0].phase, 'error');
+    assert.equal(registry.getSnapshot().agents[0].activity, 'tool_error');
+
+    // Synthetic runtime-context user/message & compaction replace events are ignored
+    assert.equal(
+      fromDshSessionEvent({
+        type: 'user/message',
+        surfaceOp: 'append',
+        data: { id: 'u_ctx', role: 'user', source: { kind: 'runtime-context' }, content: [] },
+      }),
+      null,
+    );
+    assert.equal(
+      fromDshSessionEvent({
+        type: 'tool/result',
+        surfaceOp: 'replace',
+        data: {
+          turn: 1,
+          step: 1,
+          message: { role: 'tool', toolCallId: 'old', isError: true },
+        },
+      }),
+      null,
+    );
+
+    // Real nested DSH assistant/message with text resolves to responding
+    assert.deepEqual(
+      fromDshSessionEvent({
+        type: 'assistant/message',
+        surfaceOp: 'append',
+        data: {
+          turn: 1,
+          step: 2,
+          message: { role: 'assistant', content: [{ type: 'text', text: 'Done!' }] },
+        },
+      }),
+      { agentId: 'deepseek-harness', event: 'responding' },
+    );
 
     // Anonymous tool_start / tool_end without callId also never leaks
     registry.ingest({ agentId: 'deepseek-harness', event: 'tool_start', toolName: 'edit_file' });

@@ -180,6 +180,10 @@ export function apply(
     dispatchSignal(fromDshToolResult(exec, result));
   });
 
+  safeOn('agent/error', () => {
+    dispatchSignal(fromDshError());
+  });
+
   safeOn('agent/request-error', () => {
     dispatchSignal(fromDshError());
   });
