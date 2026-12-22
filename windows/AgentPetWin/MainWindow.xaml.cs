@@ -222,9 +222,9 @@ public partial class MainWindow : Window
                 FormationScale = 0.60,
                 Pets = new List<IncomingPetSlot>
                 {
-                    new() { Id = "workbuddy", Badge = "WB", ColorHex = "#8B5CF6", State = "waiting_approval", SlotX = 0, SlotY = -56 },
-                    new() { Id = "deepseek-harness", Badge = "DS", ColorHex = "#38BDF8", State = "thinking", SlotX = -62, SlotY = 42 },
-                    new() { Id = "codex", Badge = "CX", ColorHex = "#10B981", State = "coding", SlotX = 62, SlotY = 42 },
+                    new() { Id = "workbuddy", Badge = "WB", ColorHex = "#8B5CF6", State = "waiting_approval", SlotX = 0, SlotY = -40 },
+                    new() { Id = "deepseek-harness", Badge = "DS", ColorHex = "#3B82F6", State = "thinking", SlotX = -48, SlotY = 34 },
+                    new() { Id = "codex", Badge = "CX", ColorHex = "#10B981", State = "coding", SlotX = 48, SlotY = 34 },
                 }
             });
             await Task.Delay(3500, ct);

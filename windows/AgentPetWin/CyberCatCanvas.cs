@@ -27,16 +27,15 @@ public sealed class PetEntity
 
 public sealed class CyberCatCanvas : FrameworkElement
 {
-    private static readonly Color FurDark = Color.FromRgb(28, 36, 61);
-    private static readonly Color FurMid = Color.FromRgb(41, 51, 84);
-    private static readonly Color OutlineColor = Color.FromRgb(10, 15, 31);
-    private static readonly Color NeonCyan = Color.FromRgb(56, 199, 252);
-    private static readonly Color NeonPink = Color.FromRgb(245, 115, 181);
-    private static readonly Color NeonViolet = Color.FromRgb(166, 140, 250);
-    private static readonly Color NeonEmerald = Color.FromRgb(56, 224, 148);
-    private static readonly Color NeonGold = Color.FromRgb(252, 214, 61);
-    private static readonly Color NeonOrange = Color.FromRgb(252, 148, 46);
-    private static readonly Color PillBg = Color.FromArgb(234, 15, 23, 43);
+    private static readonly Color Ink = Color.FromRgb(74, 51, 38);
+    private static readonly Color WoodLight = Color.FromRgb(224, 184, 135);
+    private static readonly Color WoodMid = Color.FromRgb(199, 150, 102);
+    private static readonly Color WoodDark = Color.FromRgb(158, 112, 71);
+    private static readonly Color Cushion = Color.FromRgb(245, 232, 212);
+    private static readonly Color BlushPink = Color.FromRgb(250, 153, 163);
+    private static readonly Color PillBg = Color.FromArgb(238, 54, 38, 30);
+    private static readonly Color RugFill = Color.FromArgb(215, 252, 242, 224);
+    private static readonly Color RugBorder = Color.FromArgb(180, 199, 158, 112);
 
     public List<PetEntity> Pets { get; set; } = new();
     public double FormationScale { get; set; } = 1.0;
@@ -60,17 +59,46 @@ public sealed class CyberCatCanvas : FrameworkElement
         InvalidateVisual();
     }
 
+    private static (Color Primary, Color Belly, Color Stripe, Color EarInner, Color Paw) CoatFor(string id)
+    {
+        var lower = id.ToLowerInvariant();
+        if (lower.Contains("codex") || lower == "cx")
+            return (Color.FromRgb(72, 74, 87), Color.FromRgb(250, 247, 242), Color.FromRgb(48, 51, 61), Color.FromRgb(245, 184, 191), Color.FromRgb(250, 247, 242));
+        if (lower.Contains("workbuddy") || lower == "wb")
+            return (Color.FromRgb(194, 204, 219), Color.FromRgb(245, 247, 252), Color.FromRgb(143, 156, 176), Color.FromRgb(247, 189, 196), Color.FromRgb(242, 245, 250));
+        if (lower.Contains("doubao") || lower.Contains("豆"))
+            return (Color.FromRgb(245, 235, 219), Color.FromRgb(255, 252, 245), Color.FromRgb(173, 140, 112), Color.FromRgb(250, 191, 194), Color.FromRgb(255, 250, 242));
+        // Default warm cream-ginger tabby (奶橘猫)
+        return (Color.FromRgb(250, 217, 168), Color.FromRgb(255, 245, 227), Color.FromRgb(222, 153, 87), Color.FromRgb(250, 184, 189), Color.FromRgb(255, 242, 222));
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
         var centerX = ActualWidth * 0.5;
         var centerY = ActualHeight * 0.52;
-        var showBadge = Pets.Count > 1 || AlwaysShowBadge;
+        var isMulti = Pets.Count > 1;
+        var showBadge = isMulti || AlwaysShowBadge;
         var petted = IsPetted;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         dc.PushTransform(new ScaleTransform(UserScale, UserScale, centerX, centerY));
-        foreach (var pet in Pets)
+
+        // Shared cozy studio rug binding multiple pets into ONE cohesive group!
+        if (isMulti)
+        {
+            var rugW = Pets.Count >= 5 ? 252.0 : 216.0;
+            var rugH = Pets.Count == 2 ? 112.0 : 176.0;
+            var rugY = centerY + (Pets.Count == 2 ? 26.0 : 16.0);
+            dc.DrawRoundedRectangle(
+                new SolidColorBrush(RugFill),
+                new Pen(new SolidColorBrush(RugBorder), 2.0),
+                new Rect(centerX - rugW * 0.5, rugY - rugH * 0.5, rugW, rugH),
+                32, 32);
+        }
+
+        // Render top-row pets behind bottom-row pets for natural 2.5D depth
+        foreach (var pet in Pets.OrderBy(p => p.TargetY))
         {
             var rig = pet.Rig;
             var px = centerX + rig.PosX;
@@ -80,7 +108,7 @@ public sealed class CyberCatCanvas : FrameworkElement
             dc.PushTransform(new TranslateTransform(px, py));
             dc.PushTransform(new ScaleTransform(rig.SlotScale, rig.SlotScale));
 
-            DrawSingleCyberCat(dc, pet, _currentTime + pet.PhaseOffset, petted, showBadge, dpi);
+            DrawCozyDeskCat(dc, pet, _currentTime + pet.PhaseOffset, petted, showBadge, dpi);
 
             dc.Pop();
             dc.Pop();
@@ -89,235 +117,216 @@ public sealed class CyberCatCanvas : FrameworkElement
         dc.Pop();
     }
 
-    private void DrawSingleCyberCat(DrawingContext dc, PetEntity pet, double time, bool isPetted, bool showBadge, double dpi)
+    private void DrawCozyDeskCat(DrawingContext dc, PetEntity pet, double time, bool isPetted, bool showBadge, double dpi)
     {
         var rig = pet.Rig;
-        var glow = rig.GlowColor;
-        var baseY = 58.0;
-        var cx = rig.BodyX;
+        var coat = CoatFor(pet.Id);
+        var accent = rig.GlowColor;
+        var floorY = 62.0;
+        var deskTopY = floorY - 36.0;
+        var catX = rig.BodyX;
 
         var pulse = rig.TransitionPulse;
-        var squashX = rig.BodyScaleX * (1.0 + 0.09 * Math.Sin(pulse * Math.PI));
-        var squashY = rig.BodyScaleY * (1.0 - 0.08 * Math.Sin(pulse * Math.PI));
+        var squashX = rig.BodyScaleX * (1.0 + 0.08 * Math.Sin(pulse * Math.PI));
+        var squashY = rig.BodyScaleY * (1.0 - 0.07 * Math.Sin(pulse * Math.PI));
+        var inkBrush = new SolidColorBrush(Ink);
 
-        // 1. Ground Shadow
-        var lift = Math.Max(0.68, 1.0 + rig.BodyY / 42.0);
-        var shW = 44.0 * lift * Math.Max(1.0, squashX * 0.98);
-        var shH = 7.0 * lift;
-        dc.DrawEllipse(
-            new SolidColorBrush(Color.FromArgb(84, 0, 0, 0)),
-            new Pen(new SolidColorBrush(Color.FromArgb(95, glow.R, glow.G, glow.B)), 1.4),
-            new Point(cx, baseY + 12), shW, shH);
+        // 1. Floor Shadow
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(46, 61, 41, 25)), null, new Point(0, floorY + 3), 72, 7);
 
-        // Attention ring on waiting_approval
-        var aprW = rig.PropWeight[PropKind.ApprovalShield];
-        if (aprW > 0.01)
+        // 2. Wooden Stool Behind Desk
+        var stoolY = deskTopY + 6;
+        foreach (var lx in new[] { -24.0, 24.0 })
         {
-            var phase = (time % 1.5) / 1.5;
-            var alpha = (byte)Math.Clamp((1.0 - phase) * 165 * aprW, 0, 255);
-            dc.DrawEllipse(
-                null,
-                new Pen(new SolidColorBrush(Color.FromArgb(alpha, NeonOrange.R, NeonOrange.G, NeonOrange.B)), 1.8),
-                new Point(cx, baseY + 12), 42 + phase * 22, 7 + phase * 5);
+            dc.DrawLine(new Pen(inkBrush, 7.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(lx, stoolY + 4), new Point(lx * 1.18, floorY + 2));
+            dc.DrawLine(new Pen(new SolidColorBrush(WoodDark), 4.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(lx, stoolY + 4), new Point(lx * 1.18, floorY + 2));
         }
+        dc.DrawRoundedRectangle(new SolidColorBrush(WoodMid), new Pen(inkBrush, 1.8), new Rect(-35, stoolY - 5, 70, 13), 6, 6);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Cushion), new Pen(inkBrush, 1.4), new Rect(-31, stoolY - 8, 62, 8), 4, 4);
 
-        // 2. Animated Tail
-        var tailSpeed = (isPetted || pet.Action == PetAction.Done) ? 8.2 : (pet.Action == PetAction.Sleeping ? 1.0 : 3.2);
-        var tailSwing = Math.Sin(time * tailSpeed) * (pet.Action == PetAction.Sleeping ? 3.5 : 10.5);
-        var tailStart = new Point(cx + 25 * squashX, baseY - 12 + rig.BodyY * 0.75);
-        var tailTip = new Point(cx + 52 + tailSwing, baseY - (pet.Action == PetAction.Sleeping ? 24 : 46) + rig.BodyY * 0.6);
+        // 3. Fluffy Animated Tail
+        var tailSpeed = (isPetted || pet.Action == PetAction.Done) ? 8.0 : (pet.Action == PetAction.Sleeping ? 1.0 : 2.6);
+        var tailSwing = Math.Sin(time * tailSpeed) * (pet.Action == PetAction.Sleeping ? 3.0 : 10.0);
+        var tailStart = new Point(catX + 22, stoolY - 6 + rig.BodyY * 0.5);
+        var tailTip = new Point(catX + 54 + tailSwing, stoolY - 38 + rig.BodyY * 0.4);
         var tailGeo = new PathGeometry(new[]
         {
             new PathFigure(tailStart, new[]
             {
-                new BezierSegment(
-                    new Point(cx + 49, tailStart.Y + 2),
-                    new Point(cx + 56 + tailSwing * 0.55, (tailStart.Y + tailTip.Y) * 0.5),
-                    tailTip, true)
+                new BezierSegment(new Point(catX + 46, stoolY - 4), new Point(catX + 56 + tailSwing * 0.5, stoolY - 22), tailTip, true)
             }, false)
         });
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(OutlineColor), 11) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tailGeo);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(FurDark), 7.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tailGeo);
-        dc.DrawEllipse(new SolidColorBrush(glow), null, tailTip, 4.5, 4.5);
+        dc.DrawGeometry(null, new Pen(inkBrush, 11.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tailGeo);
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(coat.Primary), 8.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tailGeo);
+        dc.DrawEllipse(new SolidColorBrush(coat.Stripe), null, tailTip, 4.5, 4.5);
 
-        // 3. Body Group
-        dc.PushTransform(new TranslateTransform(cx, baseY - 10 + rig.BodyY));
+        // 4. Fluffy Kitten Body on Stool
+        dc.PushTransform(new TranslateTransform(catX, deskTopY - 8 + rig.BodyY));
         dc.PushTransform(new RotateTransform(rig.BodyTilt));
         dc.PushTransform(new ScaleTransform(squashX, squashY));
 
-        dc.DrawRoundedRectangle(new SolidColorBrush(FurDark), new Pen(new SolidColorBrush(OutlineColor), 2.2), new Rect(-31, -34, 62, 48), 24, 24);
-        dc.DrawRoundedRectangle(new SolidColorBrush(FurMid), null, new Rect(-17, -22, 34, 28), 14, 14);
-        dc.DrawRoundedRectangle(new SolidColorBrush(pet.BrandColor), null, new Rect(-23, -32, 46, 7), 3.5, 3.5);
-        dc.DrawEllipse(Brushes.White, null, new Point(0, -24), 4, 4);
+        dc.DrawRoundedRectangle(new SolidColorBrush(coat.Primary), new Pen(inkBrush, 2.0), new Rect(-29, -26, 58, 44), 22, 22);
+        dc.DrawRoundedRectangle(new SolidColorBrush(coat.Belly), null, new Rect(-16, -15, 32, 28), 14, 14);
+        dc.DrawRoundedRectangle(new SolidColorBrush(pet.BrandColor), new Pen(inkBrush, 1.3), new Rect(-21, -24, 42, 6.5), 3.2, 3.2);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(252, 214, 87)), new Pen(inkBrush, 1.2), new Point(0, -15.5), 4.5, 4.5);
 
         dc.Pop();
         dc.Pop();
         dc.Pop();
 
-        // 4. Head Group
-        var headCenter = new Point(cx + rig.HeadX, baseY - 60 + rig.BodyY * 0.72 + rig.HeadY);
+        // 5. Fluffy Illustrated Kitten Head
+        var headCenter = new Point(catX + rig.HeadX, deskTopY - 50 + rig.BodyY * 0.72 + rig.HeadY);
         dc.PushTransform(new TranslateTransform(headCenter.X, headCenter.Y));
         dc.PushTransform(new RotateTransform(rig.HeadTilt));
 
-        DrawEar(dc, -20, -18, rig.EarLeftDeg, false, glow);
-        DrawEar(dc, 20, -18, rig.EarRightDeg, true, glow);
+        DrawEar(dc, -19, -17, rig.EarLeftDeg, false, coat.Primary, coat.EarInner, inkBrush);
+        DrawEar(dc, 19, -17, rig.EarRightDeg, true, coat.Primary, coat.EarInner, inkBrush);
 
-        dc.DrawRoundedRectangle(new SolidColorBrush(FurMid), new Pen(new SolidColorBrush(OutlineColor), 2.2), new Rect(-35, -28, 70, 54), 24, 24);
-        dc.DrawRoundedRectangle(new SolidColorBrush(pet.BrandColor), null, new Rect(-8, -24, 16, 3.5), 2, 2);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(12, 20, 41)), new Pen(new SolidColorBrush(Color.FromArgb(140, glow.R, glow.G, glow.B)), 1.1), new Rect(-27, -12, 54, 22), 10, 10);
+        dc.DrawRoundedRectangle(new SolidColorBrush(coat.Primary), new Pen(inkBrush, 2.0), new Rect(-33, -26, 66, 50), 23, 23);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(215, coat.Belly.R, coat.Belly.G, coat.Belly.B)), null, new Point(0, 12), 18, 9.5);
 
-        DrawEyes(dc, pet.Action, isPetted, time, glow);
+        // Forehead tabby stripes
+        var stripeBrush = new SolidColorBrush(coat.Stripe);
+        dc.DrawRoundedRectangle(stripeBrush, null, new Rect(-8, -24.5, 3.2, 6.5), 1.6, 1.6);
+        dc.DrawRoundedRectangle(stripeBrush, null, new Rect(-1.6, -24.5, 3.2, 8.5), 1.6, 1.6);
+        dc.DrawRoundedRectangle(stripeBrush, null, new Rect(4.8, -24.5, 3.2, 6.5), 1.6, 1.6);
 
-        // Whiskers & Nose
-        var wPen = new Pen(new SolidColorBrush(Color.FromArgb(155, glow.R, glow.G, glow.B)), 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        // Blush
+        var blushBrush = new SolidColorBrush(Color.FromArgb(145, BlushPink.R, BlushPink.G, BlushPink.B));
+        dc.DrawEllipse(blushBrush, null, new Point(-20, 7.5), 5, 2.8);
+        dc.DrawEllipse(blushBrush, null, new Point(20, 7.5), 5, 2.8);
+
+        // Warm glossy eyes (no sci-fi visor!)
+        DrawWarmEyes(dc, pet.Action, isPetted, inkBrush);
+
+        // Whiskers & cute pink nose
+        var wPen = new Pen(new SolidColorBrush(Color.FromArgb(165, Ink.R, Ink.G, Ink.B)), 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         foreach (var s in new[] { -1.0, 1.0 })
         {
-            dc.DrawLine(wPen, new Point(s * 30, 2), new Point(s * 42, -1));
-            dc.DrawLine(wPen, new Point(s * 30, 7), new Point(s * 41, 9));
+            dc.DrawLine(wPen, new Point(s * 28, 1), new Point(s * 39, -1));
+            dc.DrawLine(wPen, new Point(s * 28, 6), new Point(s * 39, 8));
         }
-        dc.DrawEllipse(new SolidColorBrush(NeonPink), null, new Point(0, 10.5), 3, 2);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(245, 138, 148)), null, new Point(0, 8.2), 3.0, 2.0);
 
         dc.Pop();
         dc.Pop();
 
-        // 5. Desk Props (Keyboard / Terminal / HoloBook)
-        if (rig.PropWeight[PropKind.Keyboard] > 0.02)
-            DrawDeck(dc, cx, baseY - 3 + rig.BodyY * 0.4, rig.PropWeight[PropKind.Keyboard], NeonCyan, NeonViolet, false, dpi);
-        if (rig.PropWeight[PropKind.Terminal] > 0.02)
-            DrawDeck(dc, cx, baseY - 3 + rig.BodyY * 0.4, rig.PropWeight[PropKind.Terminal], NeonEmerald, NeonCyan, true, dpi);
-        if (rig.PropWeight[PropKind.HoloBook] > 0.02)
-            DrawHoloBook(dc, cx, baseY - 12 + rig.BodyY * 0.5, rig.PropWeight[PropKind.HoloBook]);
+        // 6. Warm Oak Wooden Desk
+        foreach (var dx in new[] { -56.0, 56.0 })
+            dc.DrawRoundedRectangle(new SolidColorBrush(WoodDark), new Pen(inkBrush, 1.6), new Rect(dx - 3.5, deskTopY + 12, 7, floorY - deskTopY - 10), 2.5, 2.5);
+        dc.DrawRoundedRectangle(new SolidColorBrush(WoodMid), new Pen(inkBrush, 1.8), new Rect(-64, deskTopY + 7, 128, 17), 4, 4);
+        dc.DrawRoundedRectangle(new SolidColorBrush(WoodLight), new Pen(inkBrush, 1.8), new Rect(-72, deskTopY - 2, 144, 11), 4.5, 4.5);
 
-        // 6. Articulated Paws
-        var pawY = baseY + rig.BodyY * 0.65;
-        var lp = new Rect(cx + rig.LeftPawX - 7.5, pawY + rig.LeftPawY - 5.5, 15, 11);
-        var rp = new Rect(cx + rig.RightPawX - 7.5, pawY + rig.RightPawY - 5.5, 15, 11);
-        var pawBrush = new SolidColorBrush(FurMid);
-        var pawPen = new Pen(new SolidColorBrush(OutlineColor), 1.8);
-        dc.DrawRoundedRectangle(pawBrush, pawPen, lp, 5.5, 5.5);
-        dc.DrawRoundedRectangle(pawBrush, pawPen, rp, 5.5, 5.5);
+        // Desk succulent (left) & steaming mug (right)
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(217, 133, 92)), new Pen(inkBrush, 1.4), new Rect(-62, deskTopY - 12, 12, 10), 2, 2);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(107, 189, 117)), new Pen(inkBrush, 1.2), new Point(-56, deskTopY - 16), 5, 6);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(255, 250, 240)), new Pen(inkBrush, 1.4), new Rect(48, deskTopY - 15, 12, 13), 3, 3);
 
-        // 7. Floating Overlay Props (Lightbulb / Approval Shield / Hearts / Zzz / Error)
+        // 7. Fluffy Paws interacting with Desk / Laptop
+        var pawY = deskTopY - 3;
+        var pawBrush = new SolidColorBrush(coat.Paw);
+        var pawPen = new Pen(inkBrush, 1.7);
+        dc.DrawRoundedRectangle(pawBrush, pawPen, new Rect(catX + rig.LeftPawX - 7.5, pawY + rig.LeftPawY - 5.5, 15, 11), 5.5, 5.5);
+        dc.DrawRoundedRectangle(pawBrush, pawPen, new Rect(catX + rig.RightPawX - 7.5, pawY + rig.RightPawY - 5.5, 15, 11), 5.5, 5.5);
+
+        // 8. Cute Open Laptop on Desk (closes when sleeping!)
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(199, 204, 214)), new Pen(inkBrush, 1.5), new Rect(-29, deskTopY - 5.5, 58, 4.5), 2, 2);
+        if (pet.Action == PetAction.Sleeping)
+        {
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(230, 232, 240)), new Pen(inkBrush, 1.5), new Rect(-26, deskTopY - 9.5, 52, 4.5), 2, 2);
+        }
+        else
+        {
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(240, 240, 245)), new Pen(inkBrush, 1.7), new Rect(-24, deskTopY - 28, 48, 24), 4.5, 4.5);
+            // Cute paw sticker on laptop lid
+            dc.DrawEllipse(new SolidColorBrush(pet.BrandColor), null, new Point(0, deskTopY - 15), 4.2, 3.2);
+        }
+
+        // 9. Desk-Mounted Identity Nameplate (mounted directly on desk front!)
+        if (showBadge && !string.IsNullOrEmpty(pet.Badge))
+        {
+            DrawPill(dc, 0, deskTopY + 15.5, $"● {pet.Badge}", pet.BrandColor, 10.0, dpi);
+        }
+
+        // 10. Floating Story Props
         if (rig.PropWeight[PropKind.Lightbulb] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx + 44, headCenter.Y - 26 + Math.Sin(time * 3.6) * 3, "💡", NeonGold, rig.PropWeight[PropKind.Lightbulb], dpi);
+            DrawGlyph(dc, headCenter.X + 42, headCenter.Y - 24, "💡", Color.FromRgb(245, 190, 56), rig.PropWeight[PropKind.Lightbulb], dpi);
         if (rig.PropWeight[PropKind.ApprovalShield] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx + 46, headCenter.Y - 18 + Math.Sin(time * 4.5) * 3.5, "?", NeonOrange, rig.PropWeight[PropKind.ApprovalShield], dpi);
-        if (rig.PropWeight[PropKind.RadarGlass] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx - 44, headCenter.Y - 6 + Math.Sin(time * 3.0) * 4, "🔍", Color.FromRgb(51, 219, 209), rig.PropWeight[PropKind.RadarGlass], dpi);
+            DrawGlyph(dc, headCenter.X + 44, headCenter.Y - 16, "?", Color.FromRgb(247, 138, 51), rig.PropWeight[PropKind.ApprovalShield], dpi);
         if (rig.PropWeight[PropKind.Hearts] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx, headCenter.Y - 40 - ((time * 24) % 16), "♥", NeonPink, rig.PropWeight[PropKind.Hearts], dpi);
-        if (rig.PropWeight[PropKind.Sparkles] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx + 38, headCenter.Y - 28, "✦", NeonGold, rig.PropWeight[PropKind.Sparkles], dpi);
+            DrawGlyph(dc, headCenter.X, headCenter.Y - 34, "♥", Color.FromRgb(245, 115, 153), rig.PropWeight[PropKind.Hearts], dpi);
         if (rig.PropWeight[PropKind.Zzz] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx + 34, headCenter.Y - 24 - ((time * 12) % 14), "Zzz", NeonCyan, rig.PropWeight[PropKind.Zzz], dpi);
-        if (rig.PropWeight[PropKind.ErrorBadge] > 0.02)
-            DrawFloatingGlyphBadge(dc, cx + 42, headCenter.Y - 24, "!", Color.FromRgb(250, 112, 133), rig.PropWeight[PropKind.ErrorBadge], dpi);
+            DrawGlyph(dc, headCenter.X + 30, headCenter.Y - 20, "Zzz", Ink, rig.PropWeight[PropKind.Zzz], dpi);
 
-        // 8. Top Caption Pill
+        // 11. Top Action Caption Pill
         var caption = isPetted ? "呼噜呼噜~ ♥" : pet.Caption;
         if (ShowBubble && !string.IsNullOrEmpty(caption))
         {
-            DrawPill(dc, 0, -64, caption, isPetted ? NeonPink : glow, 11.5, dpi);
-        }
-
-        // 9. Bottom Identity Badge
-        if (showBadge && !string.IsNullOrEmpty(pet.Badge))
-        {
-            DrawPill(dc, 0, baseY + 26, $"● {pet.Badge}", pet.BrandColor, 11.0, dpi);
+            DrawPill(dc, 0, headCenter.Y - 46, caption, isPetted ? Color.FromRgb(242, 115, 166) : accent, 11.0, dpi);
         }
     }
 
-    private static void DrawEar(DrawingContext dc, double x, double y, double deg, bool right, Color glow)
+    private static void DrawEar(DrawingContext dc, double x, double y, double deg, bool right, Color fur, Color inner, Brush ink)
     {
         var s = right ? 1.0 : -1.0;
         dc.PushTransform(new TranslateTransform(x, y));
         dc.PushTransform(new RotateTransform(deg));
         var ear = new PathGeometry(new[]
         {
-            new PathFigure(new Point(s * 8, 8), new[] { new LineSegment(new Point(s * 13, -24), true), new LineSegment(new Point(-s * 12, -6), true) }, true)
+            new PathFigure(new Point(s * 9, 8), new[] { new LineSegment(new Point(s * 11, -21), true), new LineSegment(new Point(-s * 11, -5), true) }, true)
         });
-        dc.DrawGeometry(new SolidColorBrush(FurDark), new Pen(new SolidColorBrush(OutlineColor), 2.2), ear);
+        dc.DrawGeometry(new SolidColorBrush(fur), new Pen(ink, 2.0), ear);
 
-        var inner = new PathGeometry(new[]
+        var earIn = new PathGeometry(new[]
         {
-            new PathFigure(new Point(s * 5, 4), new[] { new LineSegment(new Point(s * 9, -16), true), new LineSegment(new Point(-s * 7, -5), true) }, true)
+            new PathFigure(new Point(s * 5, 3), new[] { new LineSegment(new Point(s * 7, -13), true), new LineSegment(new Point(-s * 6, -4), true) }, true)
         });
-        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(200, glow.R, glow.G, glow.B)), null, inner);
+        dc.DrawGeometry(new SolidColorBrush(inner), null, earIn);
         dc.Pop();
         dc.Pop();
     }
 
-    private static void DrawEyes(DrawingContext dc, PetAction action, bool isPetted, double time, Color glow)
+    private static void DrawWarmEyes(DrawingContext dc, PetAction action, bool isPetted, Brush ink)
     {
         if (isPetted || action == PetAction.Done)
         {
-            var pen = new Pen(new SolidColorBrush(glow), 2.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            foreach (var x in new[] { -13.0, 13.0 })
+            var pen = new Pen(ink, 2.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            foreach (var x in new[] { -13.5, 13.5 })
             {
-                var geo = new PathGeometry(new[] { new PathFigure(new Point(x - 6, 1), new[] { new QuadraticBezierSegment(new Point(x, -8), new Point(x + 6, 1), true) }, false) });
+                var geo = new PathGeometry(new[] { new PathFigure(new Point(x - 6, 1), new[] { new QuadraticBezierSegment(new Point(x, -7.5), new Point(x + 6, 1), true) }, false) });
                 dc.DrawGeometry(null, pen, geo);
             }
             return;
         }
         if (action == PetAction.Sleeping)
         {
-            var pen = new Pen(new SolidColorBrush(Color.FromArgb(170, NeonCyan.R, NeonCyan.G, NeonCyan.B)), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            foreach (var x in new[] { -13.0, 13.0 })
+            var pen = new Pen(ink, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            foreach (var x in new[] { -13.5, 13.5 })
                 dc.DrawLine(pen, new Point(x - 6, 0), new Point(x + 6, 0));
             return;
         }
         if (action == PetAction.Error)
         {
-            var pen = new Pen(new SolidColorBrush(Color.FromRgb(250, 112, 133)), 2.4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            foreach (var x in new[] { -13.0, 13.0 })
+            var pen = new Pen(ink, 2.3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            foreach (var x in new[] { -13.5, 13.5 })
             {
-                dc.DrawLine(pen, new Point(x - 4.5, -5), new Point(x + 4.5, 4));
-                dc.DrawLine(pen, new Point(x + 4.5, -5), new Point(x - 4.5, 4));
+                dc.DrawLine(pen, new Point(x - 4.5, -4.5), new Point(x + 4.5, 4.5));
+                dc.DrawLine(pen, new Point(x + 4.5, -4.5), new Point(x - 4.5, 4.5));
             }
             return;
         }
-
-        var eyeColor = action == PetAction.WaitingApproval ? NeonOrange : (action == PetAction.Thinking ? NeonGold : glow);
-        var brush = new SolidColorBrush(eyeColor);
-        foreach (var x in new[] { -13.0, 13.0 })
+        foreach (var x in new[] { -13.5, 13.5 })
         {
-            dc.DrawRoundedRectangle(brush, null, new Rect(x - 5.5, -7, 11, 12), 4.5, 4.5);
-            dc.DrawEllipse(Brushes.White, null, new Point(x - 1.5, -3.5), 2.2, 2.2);
+            dc.DrawEllipse(ink, null, new Point(x, -0.5), 5.4, 5.8);
+            dc.DrawEllipse(Brushes.White, null, new Point(x - 1.5, -2.5), 2.1, 2.1);
         }
     }
 
-    private static void DrawDeck(DrawingContext dc, double cx, double y, double weight, Color primary, Color secondary, bool isTerminal, double dpi)
+    private static void DrawGlyph(DrawingContext dc, double x, double y, string glyph, Color color, double weight, double dpi)
     {
         dc.PushOpacity(weight);
-        dc.DrawRoundedRectangle(new SolidColorBrush(PillBg), new Pen(new SolidColorBrush(primary), 1.5), new Rect(cx - 38, y - 10, 76, 20), 5, 5);
-        if (isTerminal)
-        {
-            var ft = new FormattedText(">_", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Consolas"), 10, new SolidColorBrush(primary), dpi);
-            dc.DrawText(ft, new Point(cx - 30, y - 6));
-        }
-        else
-        {
-            for (var r = 0; r < 2; r++)
-                for (var c = 0; c < 5; c++)
-                    dc.DrawRoundedRectangle(new SolidColorBrush(secondary), null, new Rect(cx - 32 + c * 13, y - 6 + r * 7, 9.5, 4), 1, 1);
-        }
-        dc.Pop();
-    }
-
-    private static void DrawHoloBook(DrawingContext dc, double cx, double y, double weight)
-    {
-        dc.PushOpacity(weight);
-        dc.DrawRoundedRectangle(new SolidColorBrush(PillBg), new Pen(new SolidColorBrush(NeonCyan), 1.4), new Rect(cx - 27, y - 15, 54, 30), 6, 6);
-        for (var r = 0; r < 4; r++)
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(165, NeonCyan.R, NeonCyan.G, NeonCyan.B)), null, new Rect(cx - 19, y - 10 + r * 5.6, r == 3 ? 24 : 38, 2.2), 1, 1);
-        dc.Pop();
-    }
-
-    private static void DrawFloatingGlyphBadge(DrawingContext dc, double x, double y, string glyph, Color color, double weight, double dpi)
-    {
-        dc.PushOpacity(weight);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(65, color.R, color.G, color.B)), new Pen(new SolidColorBrush(color), 1.5), new Point(x, y), 12, 12);
-        var ft = new FormattedText(glyph, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, new SolidColorBrush(color), dpi);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(230, 255, 248, 236)), new Pen(new SolidColorBrush(color), 1.6), new Point(x, y), 11, 11);
+        var ft = new FormattedText(glyph, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11.5, new SolidColorBrush(color), dpi);
         dc.DrawText(ft, new Point(x - ft.Width * 0.5, y - ft.Height * 0.5));
         dc.Pop();
     }
@@ -325,8 +334,8 @@ public sealed class CyberCatCanvas : FrameworkElement
     private static void DrawPill(DrawingContext dc, double cx, double cy, string text, Color border, double fontSize, double dpi)
     {
         var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), fontSize, Brushes.White, dpi);
-        var w = ft.Width + 20;
-        var h = ft.Height + 8;
+        var w = ft.Width + 18;
+        var h = ft.Height + 6;
         dc.DrawRoundedRectangle(new SolidColorBrush(PillBg), new Pen(new SolidColorBrush(border), 1.3), new Rect(cx - w * 0.5, cy - h * 0.5, w, h), h * 0.5, h * 0.5);
         dc.DrawText(ft, new Point(cx - ft.Width * 0.5, cy - ft.Height * 0.5));
     }

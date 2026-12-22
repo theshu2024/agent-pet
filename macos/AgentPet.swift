@@ -27,11 +27,11 @@ enum PetAction: String, Codable, CaseIterable {
         case .thinking: return "烧脑思考中..."
         case .waitingApproval: return "等你授权哦~"
         case .reading: return "翻阅资料中..."
-        case .searching: return "雷达检索中..."
+        case .searching: return "查找线索中..."
         case .coding: return "疯狂敲代码中..."
         case .runningCmd: return "执行命令中..."
-        case .delegating: return "召唤分身协作..."
-        case .usingTool: return "调用工具中..."
+        case .delegating: return "派小帮手去了~"
+        case .usingTool: return "动手处理中..."
         case .responding: return "整理回复中..."
         case .done: return "搞定啦！"
         case .error: return "哎呀，卡壳了！"
@@ -41,28 +41,29 @@ enum PetAction: String, Codable, CaseIterable {
 
     var menuLabel: String {
         switch self {
-        case .idle: return "摸鱼待机中"
-        case .sleeping: return "打盹中 Zzz"
+        case .idle: return "工位摸鱼中"
+        case .sleeping: return "趴桌打盹中 Zzz"
         default: return defaultCaption
         }
     }
 
+    /// Warm, illustration-friendly accent colors (not cold sci-fi neon)
     var accentRGB: (Double, Double, Double) {
         switch self {
-        case .idle: return (0.22, 0.74, 0.97)
-        case .listening: return (0.38, 0.86, 0.99)
-        case .thinking: return (0.99, 0.80, 0.18)
-        case .waitingApproval: return (0.99, 0.58, 0.18)
-        case .reading: return (0.34, 0.82, 0.99)
-        case .searching: return (0.20, 0.86, 0.82)
-        case .coding: return (0.68, 0.55, 0.99)
-        case .runningCmd: return (0.22, 0.88, 0.58)
-        case .delegating: return (0.96, 0.52, 0.82)
-        case .usingTool: return (0.98, 0.64, 0.26)
-        case .responding: return (0.20, 0.84, 0.62)
-        case .done: return (0.29, 0.88, 0.50)
-        case .error: return (0.98, 0.44, 0.52)
-        case .sleeping: return (0.58, 0.64, 0.74)
+        case .idle: return (0.92, 0.64, 0.34)             // Warm Honey
+        case .listening: return (0.34, 0.68, 0.92)        // Sky Blue
+        case .thinking: return (0.96, 0.74, 0.22)         // Warm Bulb Gold
+        case .waitingApproval: return (0.96, 0.52, 0.20)  // Warm Tangerine
+        case .reading: return (0.36, 0.66, 0.88)          // Notebook Blue
+        case .searching: return (0.24, 0.72, 0.64)        // Sage Teal
+        case .coding: return (0.58, 0.48, 0.92)           // Cozy Lavender
+        case .runningCmd: return (0.24, 0.74, 0.48)       // Mint Leaf
+        case .delegating: return (0.92, 0.48, 0.66)       // Blossom Pink
+        case .usingTool: return (0.90, 0.58, 0.26)        // Brass Amber
+        case .responding: return (0.28, 0.74, 0.56)       // Fresh Mint
+        case .done: return (0.30, 0.78, 0.44)             // Happy Leaf Green
+        case .error: return (0.90, 0.38, 0.42)            // Soft Coral Red
+        case .sleeping: return (0.64, 0.62, 0.68)         // Cozy Dusk
         }
     }
 
@@ -73,7 +74,7 @@ enum PetAction: String, Codable, CaseIterable {
 
     var badgeSymbol: String {
         switch self {
-        case .idle: return "sparkles"
+        case .idle: return "cup.and.saucer.fill"
         case .listening: return "ear"
         case .thinking: return "lightbulb.fill"
         case .waitingApproval: return "hand.raised.fill"
@@ -81,8 +82,8 @@ enum PetAction: String, Codable, CaseIterable {
         case .searching: return "magnifyingglass"
         case .coding: return "keyboard.fill"
         case .runningCmd: return "terminal.fill"
-        case .delegating: return "person.2.wave.2.fill"
-        case .usingTool: return "gearshape.2.fill"
+        case .delegating: return "paperplane.fill"
+        case .usingTool: return "wrench.and.screwdriver.fill"
         case .responding: return "bubble.left.and.bubble.right.fill"
         case .done: return "checkmark.seal.fill"
         case .error: return "exclamationmark.triangle.fill"
@@ -93,19 +94,90 @@ enum PetAction: String, Codable, CaseIterable {
 
 enum PropKind: CaseIterable {
     case lightbulb
-    case approvalShield
-    case keyboard
-    case terminal
-    case holoBook
-    case radarGlass
-    case miniDrones
-    case gears
+    case approvalCard
+    case codingSparks
+    case terminalGlow
+    case openBook
+    case magnifyingGlass
+    case helperPlane
+    case toolsGears
     case chatBubbles
     case sparkles
     case hearts
     case zzz
-    case errorBadge
-    case sonarRing
+    case errorSteam
+    case listeningNote
+}
+
+/// Distinct cute real-cat coat palettes so each Agent feels like its own furry office buddy!
+struct CatCoatPalette {
+    let furPrimary: Color
+    let furBelly: Color
+    let furStripe: Color
+    let earInner: Color
+    let pawColor: Color
+
+    static func forAgent(id: String) -> CatCoatPalette {
+        let lower = id.lowercased()
+        if lower.contains("deepseek") || lower == "ds" {
+            // Warm Cream-Ginger Tabby (奶橘猫)
+            return CatCoatPalette(
+                furPrimary: Color(red: 0.98, green: 0.85, blue: 0.66),
+                furBelly: Color(red: 1.00, green: 0.96, blue: 0.89),
+                furStripe: Color(red: 0.87, green: 0.60, blue: 0.34),
+                earInner: Color(red: 0.98, green: 0.72, blue: 0.74),
+                pawColor: Color(red: 1.00, green: 0.95, blue: 0.87)
+            )
+        }
+        if lower.contains("codex") || lower == "cx" {
+            // Cozy Tuxedo Kitty (奶牛黑猫)
+            return CatCoatPalette(
+                furPrimary: Color(red: 0.28, green: 0.29, blue: 0.34),
+                furBelly: Color(red: 0.98, green: 0.97, blue: 0.95),
+                furStripe: Color(red: 0.19, green: 0.20, blue: 0.24),
+                earInner: Color(red: 0.96, green: 0.72, blue: 0.75),
+                pawColor: Color(red: 0.98, green: 0.97, blue: 0.95)
+            )
+        }
+        if lower.contains("workbuddy") || lower == "wb" {
+            // British Shorthair Silver-Gray (蓝猫/银渐层)
+            return CatCoatPalette(
+                furPrimary: Color(red: 0.76, green: 0.80, blue: 0.86),
+                furBelly: Color(red: 0.96, green: 0.97, blue: 0.99),
+                furStripe: Color(red: 0.56, green: 0.61, blue: 0.69),
+                earInner: Color(red: 0.97, green: 0.74, blue: 0.77),
+                pawColor: Color(red: 0.95, green: 0.96, blue: 0.98)
+            )
+        }
+        if lower.contains("doubao") || lower.contains("豆") {
+            // Creamy Milk-Tea Ragdoll (布丁布偶猫)
+            return CatCoatPalette(
+                furPrimary: Color(red: 0.96, green: 0.92, blue: 0.86),
+                furBelly: Color(red: 1.00, green: 0.99, blue: 0.96),
+                furStripe: Color(red: 0.68, green: 0.55, blue: 0.44),
+                earInner: Color(red: 0.98, green: 0.75, blue: 0.76),
+                pawColor: Color(red: 1.00, green: 0.98, blue: 0.95)
+            )
+        }
+        if lower.contains("claude") || lower == "cc" {
+            // Cinnamon Ginger Kitty (肉桂小橘)
+            return CatCoatPalette(
+                furPrimary: Color(red: 0.94, green: 0.70, blue: 0.48),
+                furBelly: Color(red: 1.00, green: 0.94, blue: 0.86),
+                furStripe: Color(red: 0.78, green: 0.45, blue: 0.24),
+                earInner: Color(red: 0.98, green: 0.70, blue: 0.72),
+                pawColor: Color(red: 1.00, green: 0.93, blue: 0.84)
+            )
+        }
+        // Calico / Milk-Caramel Kitty (三花/焦糖布丁猫)
+        return CatCoatPalette(
+            furPrimary: Color(red: 0.99, green: 0.94, blue: 0.86),
+            furBelly: Color(red: 1.00, green: 0.98, blue: 0.94),
+            furStripe: Color(red: 0.86, green: 0.58, blue: 0.36),
+            earInner: Color(red: 0.98, green: 0.72, blue: 0.75),
+            pawColor: Color(red: 1.00, green: 0.97, blue: 0.92)
+        )
+    }
 }
 
 struct IncomingPetSlot: Decodable {
@@ -132,9 +204,7 @@ struct IncomingMessage: Decodable {
     let scale: Double?
 }
 
-// MARK: - Color Helper
-
-func colorFromHex(_ hex: String?, fallback: Color = Color(red: 0.22, green: 0.74, blue: 0.97)) -> Color {
+func colorFromHex(_ hex: String?, fallback: Color = Color(red: 0.23, green: 0.51, blue: 0.96)) -> Color {
     guard let raw = hex?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
         return fallback
     }
@@ -148,7 +218,7 @@ func colorFromHex(_ hex: String?, fallback: Color = Color(red: 0.22, green: 0.74
     return Color(red: r, green: g, blue: b)
 }
 
-// MARK: - 60fps Smoothly Interpolated Skeletal Rig (Per Pet)
+// MARK: - 60fps Smoothly Interpolated Desk-Kitten Skeletal Rig
 
 @MainActor
 final class CatRigAnimator {
@@ -158,13 +228,13 @@ final class CatRigAnimator {
 
     var transitionPulse: Double = 0.0
 
-    // Formation position & scale interpolation (smoothly slides into 品字型 / 田字型!)
+    // Formation position & scale interpolation
     var posX: Double = 0
     var posY: Double = 0
     var slotScale: Double = 1.0
     var slotOpacity: Double = 1.0
 
-    // Skeletal pose
+    // Skeletal pose (cat sitting on wooden stool behind wooden desk + laptop)
     var bodyX: Double = 0
     var bodyY: Double = 0
     var bodyScaleX: Double = 1.0
@@ -177,14 +247,15 @@ final class CatRigAnimator {
     var earLeftDeg: Double = 0
     var earRightDeg: Double = 0
 
-    var leftPawX: Double = -16
-    var leftPawY: Double = -4
-    var rightPawX: Double = 16
-    var rightPawY: Double = -4
+    // Paws relative to desk surface center (0, 0 = right on the desk edge / keyboard!)
+    var leftPawX: Double = -22
+    var leftPawY: Double = 2
+    var rightPawX: Double = 22
+    var rightPawY: Double = 2
 
-    var glowR: Double = 0.22
-    var glowG: Double = 0.74
-    var glowB: Double = 0.97
+    var accentR: Double = 0.92
+    var accentG: Double = 0.64
+    var accentB: Double = 0.34
 
     var propWeight: [PropKind: Double] = Dictionary(uniqueKeysWithValues: PropKind.allCases.map { ($0, 0.0) })
 
@@ -204,8 +275,8 @@ final class CatRigAnimator {
             dt = 1.0 / 60.0
             posX = targetX
             posY = targetY
-            slotScale = targetScale * 0.7
-            slotOpacity = 0.2
+            slotScale = targetScale * 0.78
+            slotOpacity = 0.25
         }
         lastTime = now
 
@@ -249,10 +320,10 @@ final class CatRigAnimator {
         rightPawX += (target.rightPawX - rightPawX) * pawBlend
         rightPawY += (target.rightPawY - rightPawY) * pawBlend
 
-        let targetRGB = isPetted ? (0.96, 0.45, 0.71) : action.accentRGB
-        glowR += (targetRGB.0 - glowR) * colorBlend
-        glowG += (targetRGB.1 - glowG) * colorBlend
-        glowB += (targetRGB.2 - glowB) * colorBlend
+        let rgb = isPetted ? (0.95, 0.45, 0.65) : action.accentRGB
+        accentR += (rgb.0 - accentR) * colorBlend
+        accentG += (rgb.1 - accentG) * colorBlend
+        accentB += (rgb.2 - accentB) * colorBlend
 
         let activeProp = activePropFor(action: action, isPetted: isPetted)
         for kind in PropKind.allCases {
@@ -263,26 +334,26 @@ final class CatRigAnimator {
         }
     }
 
-    var glowColor: Color {
-        Color(red: glowR, green: glowG, blue: glowB)
+    var accentColor: Color {
+        Color(red: accentR, green: accentG, blue: accentB)
     }
 
     private func activePropFor(action: PetAction, isPetted: Bool) -> PropKind? {
         if isPetted { return .hearts }
         switch action {
         case .idle: return nil
-        case .listening: return .sonarRing
+        case .listening: return .listeningNote
         case .thinking: return .lightbulb
-        case .waitingApproval: return .approvalShield
-        case .reading: return .holoBook
-        case .searching: return .radarGlass
-        case .coding: return .keyboard
-        case .runningCmd: return .terminal
-        case .delegating: return .miniDrones
-        case .usingTool: return .gears
+        case .waitingApproval: return .approvalCard
+        case .reading: return .openBook
+        case .searching: return .magnifyingGlass
+        case .coding: return .codingSparks
+        case .runningCmd: return .terminalGlow
+        case .delegating: return .helperPlane
+        case .usingTool: return .toolsGears
         case .responding: return .chatBubbles
         case .done: return .sparkles
-        case .error: return .errorBadge
+        case .error: return .errorSteam
         case .sleeping: return .zzz
         }
     }
@@ -298,208 +369,210 @@ final class CatRigAnimator {
         var headTilt: Double = 0
         var earLeftDeg: Double = 0
         var earRightDeg: Double = 0
-        var leftPawX: Double = -16
-        var leftPawY: Double = -4
-        var rightPawX: Double = 16
-        var rightPawY: Double = -4
+        var leftPawX: Double = -22
+        var leftPawY: Double = 2
+        var rightPawX: Double = 22
+        var rightPawY: Double = 2
     }
 
     private func computeTargetPose(t: TimeInterval, action: PetAction, isPetted: Bool) -> TargetPose {
         var p = TargetPose()
-        let breathe = sin(t * (action == .sleeping ? 1.5 : 2.8))
+        let breathe = sin(t * (action == .sleeping ? 1.5 : 2.6))
 
         if isPetted {
-            p.bodyY = -abs(sin(t * 7.0)) * 5.0
-            p.bodyScaleX = 1.0 + sin(t * 7.0) * 0.04
-            p.bodyScaleY = 1.0 - sin(t * 7.0) * 0.03
+            p.bodyY = -abs(sin(t * 7.0)) * 4.5
             p.headTilt = sin(t * 8.0) * 10.0
-            p.earLeftDeg = -6.0
-            p.earRightDeg = 6.0
-            p.leftPawX = -15
-            p.leftPawY = -12 + sin(t * 8.0) * 3.0
-            p.rightPawX = 15
-            p.rightPawY = -12 - sin(t * 8.0) * 3.0
+            p.earLeftDeg = -5.0
+            p.earRightDeg = 5.0
+            p.leftPawX = -20
+            p.leftPawY = -8 + sin(t * 8.0) * 3.0
+            p.rightPawX = 20
+            p.rightPawY = -8 - sin(t * 8.0) * 3.0
             return p
         }
 
         switch action {
         case .idle:
+            // Natural cozy desk cat: resting on desk, occasional look-around, face-groom, or stretch!
             let cycle = t.truncatingRemainder(dividingBy: 12.0)
-            p.bodyY = breathe * 1.4
-            p.bodyScaleY = 1.0 + breathe * 0.018
-            p.headY = breathe * 1.2
-            if cycle > 3.2 && cycle < 5.6 {
-                let phase = sin((cycle - 3.2) / 2.4 * .pi)
-                p.headTilt = phase * 7.5
+            p.bodyY = breathe * 1.2
+            p.bodyScaleY = 1.0 + breathe * 0.015
+            p.headY = breathe * 1.0
+            if cycle > 3.0 && cycle < 5.5 {
+                let phase = sin((cycle - 3.0) / 2.5 * .pi)
+                p.headTilt = phase * 8.0
                 p.headX = phase * 3.0
-                p.earLeftDeg = -phase * 5.0
-            } else if cycle > 7.4 && cycle < 9.6 {
-                let phase = sin((cycle - 7.4) / 2.2 * .pi)
-                p.rightPawX = 12 - phase * 4.0
-                p.rightPawY = -4 - phase * 22.0 + sin(t * 9.0) * 2.5 * phase
-                p.headTilt = -phase * 6.0
+            } else if cycle > 7.2 && cycle < 9.5 {
+                // Cute paw lift to groom cheek
+                let phase = sin((cycle - 7.2) / 2.3 * .pi)
+                p.rightPawX = 14 - phase * 4.0
+                p.rightPawY = 2 - phase * 22.0 + sin(t * 9.0) * 2.5 * phase
+                p.headTilt = -phase * 6.5
             } else if cycle > 10.2 && cycle < 11.7 {
+                // Happy little desk stretch
                 let phase = sin((cycle - 10.2) / 1.5 * .pi)
-                p.bodyScaleX = 1.0 + phase * 0.07
-                p.bodyScaleY = 1.0 - phase * 0.06
-                p.bodyY = phase * 2.5
-                p.headY = phase * 3.0
+                p.bodyY = -phase * 3.0
+                p.bodyScaleY = 1.0 + phase * 0.06
+                p.leftPawX = -26
+                p.leftPawY = 2 - phase * 12.0
+                p.rightPawX = 26
+                p.rightPawY = 2 - phase * 12.0
             } else {
-                p.headTilt = sin(t * 1.2) * 2.0
+                p.headTilt = sin(t * 1.1) * 2.2
             }
 
         case .listening:
-            p.bodyY = -3.0 + breathe * 1.2
-            p.bodyScaleX = 0.96
-            p.bodyScaleY = 1.05
-            p.headY = -3.0
-            p.headTilt = -6.0 + sin(t * 2.6) * 2.2
-            p.earLeftDeg = 6.0
-            p.earRightDeg = -6.0
-            p.leftPawX = -15
-            p.leftPawY = -6
-            p.rightPawX = 15
-            p.rightPawY = -6
+            p.bodyY = -3.0 + breathe * 1.0
+            p.bodyScaleY = 1.04
+            p.headY = -2.5
+            p.headTilt = -6.5 + sin(t * 2.5) * 2.0
+            p.earLeftDeg = 7.0
+            p.earRightDeg = -7.0
+            p.leftPawX = -20
+            p.leftPawY = 0
+            p.rightPawX = 20
+            p.rightPawY = 0
 
         case .thinking:
-            let sway = sin(t * 1.9)
-            p.bodyY = breathe * 1.5
-            p.bodyTilt = sway * 2.0
-            p.headTilt = sway * 10.5
+            // Elbow propped on desk, right paw resting under chin (托腮思考!)
+            let sway = sin(t * 1.8)
+            p.bodyY = breathe * 1.2
+            p.bodyTilt = sway * 2.2
+            p.headTilt = sway * 10.0
             p.headX = sway * 2.5
-            p.headY = breathe * 1.2
-            p.earLeftDeg = -4.0 + sway * 3.0
-            p.earRightDeg = 4.0 + sway * 3.0
-            p.leftPawX = -17
-            p.leftPawY = -5
-            p.rightPawX = 8
-            p.rightPawY = -28 + sin(t * 3.2) * 2.0
+            p.earLeftDeg = -3.0 + sway * 3.0
+            p.earRightDeg = 3.0 + sway * 3.0
+            p.leftPawX = -22
+            p.leftPawY = 2
+            p.rightPawX = 10
+            p.rightPawY = -20 + sin(t * 3.0) * 1.8
 
         case .waitingApproval:
-            let eagerBounce = abs(sin(t * 4.6))
-            p.bodyY = -eagerBounce * 4.5
-            p.bodyScaleX = 1.02 - eagerBounce * 0.03
-            p.bodyScaleY = 0.98 + eagerBounce * 0.04
-            p.headY = -2.0 - eagerBounce * 2.0
-            p.headTilt = sin(t * 3.6) * 6.5
-            p.earLeftDeg = 5.0 + sin(t * 6.0) * 5.0
-            p.earRightDeg = -5.0 - sin(t * 6.0) * 5.0
-            p.leftPawX = -15
-            p.leftPawY = -26 - sin(t * 7.0) * 5.0
-            p.rightPawX = 15
-            p.rightPawY = -26 + sin(t * 7.0) * 5.0
+            // Leans forward above the laptop, waving BOTH fluffy paws eagerly at you!
+            let bounce = abs(sin(t * 4.5))
+            p.bodyY = -3.5 - bounce * 4.0
+            p.headY = -3.0 - bounce * 2.0
+            p.headTilt = sin(t * 3.6) * 7.0
+            p.earLeftDeg = 6.0 + sin(t * 6.0) * 5.0
+            p.earRightDeg = -6.0 - sin(t * 6.0) * 5.0
+            p.leftPawX = -24
+            p.leftPawY = -18 - sin(t * 7.0) * 5.5
+            p.rightPawX = 24
+            p.rightPawY = -18 + sin(t * 7.0) * 5.5
 
         case .reading:
+            // Slightly leaning toward open paper notebook beside the laptop
             let pageCycle = t.truncatingRemainder(dividingBy: 2.2)
             let flipNod = (pageCycle > 1.85) ? sin((pageCycle - 1.85) / 0.35 * .pi) * 4.0 : 0.0
-            p.bodyY = 1.5 + breathe * 1.0
-            p.bodyTilt = -2.5
+            p.bodyX = -4.0
+            p.bodyY = 1.0 + breathe * 0.8
+            p.headX = -4.0
             p.headY = 2.0 + flipNod * 0.5
-            p.headTilt = 3.5 + sin(t * 1.8) * 2.5 + flipNod
-            p.leftPawX = -25
-            p.leftPawY = -12 + sin(t * 2.8) * 1.5
-            p.rightPawX = 25
-            p.rightPawY = -12 + sin(t * 2.8) * 1.5
+            p.headTilt = -4.0 + sin(t * 1.8) * 2.5 + flipNod
+            p.leftPawX = -28
+            p.leftPawY = 1 + (pageCycle > 1.85 ? -5.0 : 0.0)
+            p.rightPawX = 14
+            p.rightPawY = 2
 
         case .searching:
-            let peek = sin(t * 2.3)
-            p.bodyX = peek * 6.0
-            p.bodyTilt = peek * 5.0
-            p.bodyY = -1.5 + abs(peek) * 1.5
+            // Leaning side to side holding a brass magnifying glass peering over desk
+            let peek = sin(t * 2.2)
+            p.bodyX = peek * 5.5
+            p.bodyTilt = peek * 4.5
             p.headX = peek * 4.5
-            p.headTilt = peek * 8.5
-            p.earLeftDeg = 4.0
-            p.earRightDeg = -4.0
-            p.leftPawX = -24 + peek * 5.0
-            p.leftPawY = -22 + cos(t * 2.5) * 4.0
-            p.rightPawX = 16
-            p.rightPawY = -5
+            p.headTilt = peek * 8.0
+            p.earLeftDeg = 5.0
+            p.earRightDeg = -5.0
+            p.leftPawX = -26 + peek * 4.0
+            p.leftPawY = -14 + cos(t * 2.5) * 3.5
+            p.rightPawX = 20
+            p.rightPawY = 2
 
         case .coding, .runningCmd:
-            let burstWindow = t.truncatingRemainder(dividingBy: 2.6)
-            let isTypingBurst = burstWindow < 2.1
+            // Leaning into the laptop, paws hammering the keyboard in realistic bursts!
+            let isBurst = t.truncatingRemainder(dividingBy: 2.6) < 2.15
             let speed = action == .coding ? 24.0 : 20.0
-            let tap = isTypingBurst ? sin(t * speed) : 0.0
-            p.bodyY = 1.0 + (isTypingBurst ? abs(tap) * 1.4 : breathe * 1.0)
-            p.bodyScaleX = 1.03
-            p.bodyScaleY = 0.97
-            p.bodyTilt = isTypingBurst ? sin(t * 8.0) * 2.2 : 0
-            p.headY = 2.5
-            p.headTilt = isTypingBurst ? sin(t * 10.0) * 3.0 : -3.0
-            p.earLeftDeg = -7.0
-            p.earRightDeg = 7.0
-            p.leftPawX = -17
-            p.leftPawY = -12 + (tap > 0 ? -7.5 : 0.0)
-            p.rightPawX = 17
-            p.rightPawY = -12 + (tap <= 0 ? -7.5 : 0.0)
+            let tap = isBurst ? sin(t * speed) : 0.0
+            p.bodyY = 2.0 + (isBurst ? abs(tap) * 1.3 : breathe * 0.8)
+            p.bodyTilt = isBurst ? sin(t * 8.0) * 2.2 : 0
+            p.headY = 3.0
+            p.headTilt = isBurst ? sin(t * 10.0) * 3.0 : -3.0
+            p.earLeftDeg = -6.0
+            p.earRightDeg = 6.0
+            p.leftPawX = -15
+            p.leftPawY = -1 + (tap > 0 ? -7.5 : 0.5)
+            p.rightPawX = 15
+            p.rightPawY = -1 + (tap <= 0 ? -7.5 : 0.5)
 
         case .delegating:
-            p.bodyY = -2.0 + breathe * 1.4
-            p.headTilt = sin(t * 2.4) * 5.0
-            p.leftPawX = -16
-            p.leftPawY = -5
-            p.rightPawX = 22
-            p.rightPawY = -26 + sin(t * 4.5) * 5.0
+            // Right paw waving off a cute little paper airplane helper
+            p.bodyY = -2.0 + breathe * 1.2
+            p.headTilt = -4.0 + sin(t * 2.4) * 4.5
+            p.leftPawX = -20
+            p.leftPawY = 2
+            p.rightPawX = 26
+            p.rightPawY = -18 + sin(t * 4.5) * 4.5
 
         case .usingTool:
-            p.bodyY = breathe * 1.4
+            p.bodyY = breathe * 1.2
             p.headTilt = sin(t * 3.5) * 5.5
-            p.leftPawX = -14 + sin(t * 6.0) * 3.0
-            p.leftPawY = -14 + cos(t * 6.0) * 2.5
-            p.rightPawX = 18 + cos(t * 6.0) * 3.0
-            p.rightPawY = -18 + sin(t * 6.0) * 2.5
+            p.leftPawX = -18 + sin(t * 6.0) * 3.0
+            p.leftPawY = -4 + cos(t * 6.0) * 2.5
+            p.rightPawX = 20 + cos(t * 6.0) * 3.0
+            p.rightPawY = -8 + sin(t * 6.0) * 2.5
 
         case .responding:
-            let bounce = abs(sin(t * 5.6))
-            p.bodyY = -bounce * 4.0
+            let bounce = abs(sin(t * 5.4))
+            p.bodyY = -bounce * 3.5
             p.headY = -bounce * 2.0
-            p.headTilt = sin(t * 4.2) * 5.0
-            p.leftPawX = -16
-            p.leftPawY = -6
-            p.rightPawX = 20
-            p.rightPawY = -18 - bounce * 6.0
+            p.headTilt = sin(t * 4.0) * 5.0
+            p.leftPawX = -20
+            p.leftPawY = 1
+            p.rightPawX = 22
+            p.rightPawY = -12 - bounce * 5.5
 
         case .done:
-            let hop = abs(sin(t * 6.8))
-            p.bodyY = -hop * 12.0
-            p.bodyScaleX = 1.0 - hop * 0.06
-            p.bodyScaleY = 1.0 + hop * 0.08
+            // Joyful hop off the stool with BOTH paws raised high cheering!
+            let hop = abs(sin(t * 6.5))
+            p.bodyY = -4.0 - hop * 10.0
+            p.bodyScaleX = 1.0 - hop * 0.05
+            p.bodyScaleY = 1.0 + hop * 0.07
             p.headY = -hop * 3.0
-            p.headTilt = sin(t * 6.8) * 7.5
-            p.earLeftDeg = 6.0
-            p.earRightDeg = -6.0
-            p.leftPawX = -22
-            p.leftPawY = -32 - hop * 5.0
-            p.rightPawX = 22
-            p.rightPawY = -32 - hop * 5.0
+            p.headTilt = sin(t * 6.5) * 7.0
+            p.earLeftDeg = 7.0
+            p.earRightDeg = -7.0
+            p.leftPawX = -26
+            p.leftPawY = -24 - hop * 5.0
+            p.rightPawX = 26
+            p.rightPawY = -24 - hop * 5.0
 
         case .error:
+            // Startled recoil back on stool + flattened ears!
             let shake = sin(t * 22.0)
-            p.bodyX = shake * 2.8
+            p.bodyX = shake * 2.5
             p.bodyY = 2.0
-            p.bodyScaleX = 1.07
-            p.bodyScaleY = 0.93
             p.headTilt = shake * 6.5
             p.earLeftDeg = -22.0
             p.earRightDeg = 22.0
-            p.leftPawX = -22
-            p.leftPawY = -16
-            p.rightPawX = 22
-            p.rightPawY = -16
+            p.leftPawX = -26
+            p.leftPawY = -10
+            p.rightPawX = 26
+            p.rightPawY = -10
 
         case .sleeping:
-            p.bodyY = 13.0 + breathe * 1.2
-            p.bodyScaleX = 1.18 + breathe * 0.025
-            p.bodyScaleY = 0.74 - breathe * 0.015
-            p.headY = 18.0 + breathe * 1.0
-            p.headX = -4.0
-            p.headTilt = 10.0
+            // Flops forward cozily onto the wooden desk, chin resting on tucked paws next to the laptop!
+            p.bodyY = 12.0 + breathe * 1.1
+            p.bodyScaleX = 1.10 + breathe * 0.02
+            p.bodyScaleY = 0.84 - breathe * 0.015
+            p.headY = 16.0 + breathe * 1.0
+            p.headX = -6.0
+            p.headTilt = 11.0
             p.earLeftDeg = -14.0
             p.earRightDeg = 14.0
-            p.leftPawX = -13
-            p.leftPawY = 2.0
-            p.rightPawX = 10
-            p.rightPawY = 2.0
+            p.leftPawX = -18
+            p.leftPawY = 3.0
+            p.rightPawX = 6
+            p.rightPawY = 3.0
         }
 
         return p
@@ -515,6 +588,7 @@ final class PetEntity: Identifiable {
     var label: String
     var badge: String
     var brandColor: Color
+    var coat: CatCoatPalette
     var action: PetAction
     var caption: String
     var targetX: Double
@@ -527,11 +601,11 @@ final class PetEntity: Identifiable {
         source: String = "deepseek-harness",
         label: String = "DeepSeek Harness",
         badge: String = "DS",
-        brandColor: Color = Color(red: 0.22, green: 0.74, blue: 0.97),
+        brandColor: Color = Color(red: 0.23, green: 0.51, blue: 0.96),
         action: PetAction = .idle,
         caption: String = "",
         targetX: Double = 0,
-        targetY: Double = 0,
+        targetY: Double = 4,
         phaseOffset: Double = 0
     ) {
         self.id = id
@@ -539,6 +613,7 @@ final class PetEntity: Identifiable {
         self.label = label
         self.badge = badge
         self.brandColor = brandColor
+        self.coat = CatCoatPalette.forAgent(id: source)
         self.action = action
         self.caption = caption
         self.targetX = targetX
@@ -577,9 +652,9 @@ final class PetViewModel: ObservableObject {
     var effectiveMenuStatus: String {
         if isPetted { return "呼噜呼噜~ ♥" }
         if pets.count > 1 {
-            return "\(pets.count) 只小猫协作中"
+            return "\(pets.count) 只小猫同桌办公中"
         }
-        return pets.first?.action.menuLabel ?? "摸鱼待机中"
+        return pets.first?.action.menuLabel ?? "工位摸鱼中"
     }
 
     func apply(_ msg: IncomingMessage) {
@@ -591,25 +666,27 @@ final class PetViewModel: ObservableObject {
             var nextList: [PetEntity] = []
             for (idx, item) in incomingPets.enumerated() {
                 let parsedAction = item.state.flatMap { PetAction(rawValue: $0) } ?? .idle
+                let src = item.source ?? item.id
                 let entity: PetEntity
                 if let existing = entityCache[item.id] {
                     entity = existing
                 } else {
                     entity = PetEntity(
                         id: item.id,
-                        source: item.source ?? item.id,
+                        source: src,
                         label: item.label ?? item.id,
                         badge: item.badge ?? String(item.id.prefix(2)).uppercased(),
                         brandColor: colorFromHex(item.colorHex),
                         action: parsedAction,
                         caption: item.caption ?? parsedAction.defaultCaption,
                         targetX: item.slotX ?? 0,
-                        targetY: item.slotY ?? 0,
+                        targetY: item.slotY ?? 4,
                         phaseOffset: Double(idx) * 1.37
                     )
                     entityCache[item.id] = entity
                 }
-                entity.source = item.source ?? entity.source
+                entity.source = src
+                entity.coat = CatCoatPalette.forAgent(id: src)
                 entity.label = item.label ?? entity.label
                 entity.badge = item.badge ?? entity.badge
                 if let hex = item.colorHex {
@@ -618,7 +695,7 @@ final class PetViewModel: ObservableObject {
                 entity.action = parsedAction
                 entity.caption = item.caption ?? parsedAction.defaultCaption
                 entity.targetX = item.slotX ?? 0
-                entity.targetY = item.slotY ?? 0
+                entity.targetY = item.slotY ?? 4
                 nextList.append(entity)
             }
             pets = nextList
@@ -635,7 +712,7 @@ final class PetViewModel: ObservableObject {
                 primary.caption = cap
             }
             primary.targetX = 0
-            primary.targetY = 0
+            primary.targetY = 4
             formationScale = 1.0
             pets = [primary]
             objectWillChange.send()
@@ -676,7 +753,7 @@ final class PetViewModel: ObservableObject {
             let primary = entityCache["deepseek-harness"] ?? PetEntity(id: "deepseek-harness")
             entityCache[primary.id] = primary
             primary.targetX = 0
-            primary.targetY = 0
+            primary.targetY = 4
             formationScale = 1.0
             pets = [primary]
 
@@ -711,51 +788,51 @@ final class PetViewModel: ObservableObject {
                 IncomingPetSlot(id: id, source: id, label: badge, badge: badge, colorHex: hex, state: act.rawValue, caption: act.defaultCaption, slotX: x, slotY: y)
             }
 
-            // 1 Pet: Solo DeepSeek
+            // 1 Pet: Solo DeepSeek at wooden desk
             applyRoster(scale: 1.0, slots: [
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .thinking, 0, 0)
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .thinking, 0, 4)
             ])
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if Task.isCancelled { return }
 
-            // 2 Pets: Side-by-side (DS + Codex)
+            // 2 Pets: Tight cohesive dual studio desks (DS + Codex)
             applyRoster(scale: 0.72, slots: [
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .thinking, -64, 8),
-                makeSlot("codex", "CX", "#10B981", .coding, 64, 8),
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .thinking, -49, 12),
+                makeSlot("codex", "CX", "#10B981", .coding, 49, 12),
             ])
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             if Task.isCancelled { return }
 
-            // 3 Pets: 品字型! (Top = WorkBuddy needing approval, Bottom-Left = DS reading, Bottom-Right = Codex coding)
+            // 3 Pets: Tight cohesive 品字型 studio! (WorkBuddy top needing approval, DS & Codex below)
             applyRoster(scale: 0.60, slots: [
-                makeSlot("workbuddy", "WB", "#8B5CF6", .waitingApproval, 0, -56),
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .reading, -62, 42),
-                makeSlot("codex", "CX", "#10B981", .runningCmd, 62, 42),
+                makeSlot("workbuddy", "WB", "#8B5CF6", .waitingApproval, 0, -40),
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .reading, -48, 34),
+                makeSlot("codex", "CX", "#10B981", .runningCmd, 48, 34),
             ])
             try? await Task.sleep(nanoseconds: 3_400_000_000)
             if Task.isCancelled { return }
 
-            // 4 Pets: 田字型! (+ 豆包工作 searching)
-            applyRoster(scale: 0.55, slots: [
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .thinking, -58, -52),
-                makeSlot("codex", "CX", "#10B981", .coding, 58, -52),
-                makeSlot("workbuddy", "WB", "#8B5CF6", .reading, -58, 44),
-                makeSlot("doubao-work", "豆包", "#0EA5E9", .searching, 58, 44),
+            // 4 Pets: Compact 田字型 studio (+ 豆包工作)
+            applyRoster(scale: 0.54, slots: [
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .thinking, -46, -38),
+                makeSlot("codex", "CX", "#10B981", .coding, 46, -38),
+                makeSlot("workbuddy", "WB", "#8B5CF6", .reading, -46, 36),
+                makeSlot("doubao-work", "豆包", "#0EA5E9", .searching, 46, 36),
             ])
             try? await Task.sleep(nanoseconds: 3_200_000_000)
             if Task.isCancelled { return }
 
-            // All done -> celebrate -> smoothly settle back to 1 solo DS pet!
+            // Celebrate together -> smoothly settle back to solo DS
             applyRoster(scale: 0.60, slots: [
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .done, 0, -56),
-                makeSlot("codex", "CX", "#10B981", .done, -62, 42),
-                makeSlot("workbuddy", "WB", "#8B5CF6", .done, 62, 42),
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .done, 0, -40),
+                makeSlot("codex", "CX", "#10B981", .done, -48, 34),
+                makeSlot("workbuddy", "WB", "#8B5CF6", .done, 48, 34),
             ])
             try? await Task.sleep(nanoseconds: 2_400_000_000)
             if Task.isCancelled { return }
 
             applyRoster(scale: 1.0, slots: [
-                makeSlot("deepseek-harness", "DS", "#38BDF8", .idle, 0, 0)
+                makeSlot("deepseek-harness", "DS", "#3B82F6", .idle, 0, 4)
             ])
         }
     }
@@ -776,7 +853,7 @@ final class PetViewModel: ObservableObject {
     }
 }
 
-// MARK: - SwiftUI Multi-Pet Huddle Root View
+// MARK: - SwiftUI Multi-Pet Cozy Studio Root View
 
 struct CyberCatRootView: View {
     @ObservedObject var vm: PetViewModel
@@ -788,7 +865,14 @@ struct CyberCatRootView: View {
             let showBadge = isMulti || vm.alwaysShowBadge
 
             ZStack {
-                ForEach(vm.pets) { pet in
+                // Unified cozy studio rug binding multiple pets into ONE cohesive scene!
+                if isMulti {
+                    CozyStudioMatView(petCount: vm.pets.count, isHovered: vm.isHovered)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+
+                // Render top-row pets behind bottom-row pets for natural 2.5D depth
+                ForEach(vm.pets.sorted { $0.targetY < $1.targetY }) { pet in
                     let _ = pet.rig.step(
                         now: t,
                         action: pet.action,
@@ -799,22 +883,22 @@ struct CyberCatRootView: View {
                         phaseOffset: pet.phaseOffset
                     )
 
-                    SinglePetSlotView(
+                    SingleDeskCatSlotView(
                         time: t + pet.phaseOffset,
                         pet: pet,
                         isPetted: vm.isPetted,
                         isHovered: vm.isHovered,
                         showBubble: vm.showBubble,
-                        showIdentityBadge: showBadge,
-                        isCompact: isMulti
+                        showDeskBadge: showBadge
                     )
                     .scaleEffect(pet.rig.slotScale)
                     .opacity(pet.rig.slotOpacity)
                     .offset(x: pet.rig.posX, y: pet.rig.posY)
                 }
             }
+            .animation(.spring(response: 0.42, dampingFraction: 0.82), value: isMulti)
         }
-        .frame(width: 320, height: 276)
+        .frame(width: 280, height: 256)
         .scaleEffect(vm.scale)
         .onHover { hovering in
             vm.isHovered = hovering
@@ -822,14 +906,51 @@ struct CyberCatRootView: View {
     }
 }
 
-struct SinglePetSlotView: View {
+/// Soft warm studio rug & border unifying 2–6 pets into one cozy mini-office!
+struct CozyStudioMatView: View {
+    let petCount: Int
+    let isHovered: Bool
+
+    var matSize: CGSize {
+        switch petCount {
+        case 2: return CGSize(width: 214, height: 112)
+        case 3: return CGSize(width: 216, height: 174)
+        case 4: return CGSize(width: 214, height: 176)
+        default: return CGSize(width: 252, height: 180)
+        }
+    }
+
+    var matOffsetY: CGFloat {
+        petCount == 2 ? 26 : 16
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 34, style: .continuous)
+                .fill(Color(red: 0.99, green: 0.95, blue: 0.88).opacity(0.84))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .stroke(Color(red: 0.78, green: 0.62, blue: 0.44).opacity(isHovered ? 0.85 : 0.62), lineWidth: 2.0)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(Color(red: 0.86, green: 0.74, blue: 0.58).opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                        .padding(6)
+                )
+                .shadow(color: Color(red: 0.25, green: 0.16, blue: 0.08).opacity(0.18), radius: 10, x: 0, y: 4)
+        }
+        .frame(width: matSize.width, height: matSize.height)
+        .offset(y: matOffsetY)
+    }
+}
+
+struct SingleDeskCatSlotView: View {
     let time: TimeInterval
     let pet: PetEntity
     let isPetted: Bool
     let isHovered: Bool
     let showBubble: Bool
-    let showIdentityBadge: Bool
-    let isCompact: Bool
+    let showDeskBadge: Bool
 
     var activeCaption: String {
         if isPetted { return "呼噜呼噜~ ♥" }
@@ -842,12 +963,12 @@ struct SinglePetSlotView: View {
     }
 
     var pillAccent: Color {
-        if isPetted { return Color(red: 0.96, green: 0.45, blue: 0.71) }
+        if isPetted { return Color(red: 0.95, green: 0.45, blue: 0.65) }
         return pet.action.accentColor
     }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 if shouldShowPill {
                     ActionPillView(
@@ -860,52 +981,18 @@ struct SinglePetSlotView: View {
             }
             .frame(height: 36, alignment: .bottom)
 
-            CyberCatCanvas(
+            CozyDeskCatCanvas(
                 time: time,
                 action: pet.action,
                 rig: pet.rig,
+                coat: pet.coat,
                 brandColor: pet.brandColor,
+                badgeText: showDeskBadge ? pet.badge : nil,
                 isPetted: isPetted,
                 isHovered: isHovered
             )
-            .frame(width: 196, height: 150)
-
-            ZStack(alignment: .top) {
-                if showIdentityBadge {
-                    IdentityBadgePill(badge: pet.badge, brandColor: pet.brandColor, isCompact: isCompact)
-                }
-            }
-            .frame(height: 22, alignment: .top)
+            .frame(width: 204, height: 162)
         }
-    }
-}
-
-struct IdentityBadgePill: View {
-    let badge: String
-    let brandColor: Color
-    let isCompact: Bool
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(brandColor)
-                .frame(width: isCompact ? 7 : 6, height: isCompact ? 7 : 6)
-            Text(badge)
-                .font(.system(size: isCompact ? 12 : 10.5, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, isCompact ? 10 : 8)
-        .padding(.vertical, 2.5)
-        .background(
-            Capsule(style: .continuous)
-                .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.92))
-        )
-        .overlay(
-            Capsule(style: .continuous)
-                .stroke(brandColor.opacity(0.85), lineWidth: 1.3)
-        )
-        .shadow(color: brandColor.opacity(0.32), radius: 5, x: 0, y: 1)
     }
 }
 
@@ -924,26 +1011,26 @@ struct ActionPillView: View {
 
                 Text(caption)
                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(red: 1.0, green: 0.98, blue: 0.95))
                     .lineLimit(1)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.92))
+                    .fill(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.93))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .stroke(accent.opacity(isAttention ? 0.95 : 0.76), lineWidth: isAttention ? 1.6 : 1.2)
+                    .stroke(accent.opacity(isAttention ? 0.96 : 0.80), lineWidth: isAttention ? 1.8 : 1.3)
             )
-            .shadow(color: accent.opacity(isAttention ? 0.48 : 0.26), radius: isAttention ? 10 : 7, x: 0, y: 2)
+            .shadow(color: accent.opacity(isAttention ? 0.42 : 0.20), radius: isAttention ? 9 : 5, x: 0, y: 2)
 
             BubblePointer()
-                .fill(Color(red: 0.06, green: 0.09, blue: 0.17).opacity(0.92))
+                .fill(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.93))
                 .overlay(
                     BubblePointer()
-                        .stroke(accent.opacity(0.76), lineWidth: 1.0)
+                        .stroke(accent.opacity(0.80), lineWidth: 1.0)
                 )
                 .frame(width: 10, height: 5)
                 .offset(y: -1)
@@ -962,118 +1049,128 @@ struct BubblePointer: Shape {
     }
 }
 
-// MARK: - Procedural 60fps Interpolated Cyber Cat Renderer
+// MARK: - Cozy Illustrated Office Kitten (Stool + Desk + Laptop + Mug + Plant)
 
-struct CyberCatCanvas: View {
+struct CozyDeskCatCanvas: View {
     let time: TimeInterval
     let action: PetAction
     let rig: CatRigAnimator
+    let coat: CatCoatPalette
     let brandColor: Color
+    let badgeText: String?
     let isPetted: Bool
     let isHovered: Bool
 
     var body: some View {
         Canvas { ctx, size in
-            let cx = size.width * 0.5 + rig.bodyX
-            let baseY = size.height * 0.84
+            let cx = size.width * 0.5
+            let floorY = size.height * 0.88
+            let deskTopY = floorY - 36.0
+            let catX = cx + rig.bodyX
 
-            let furDark = Color(red: 0.11, green: 0.14, blue: 0.24)
-            let furMid = Color(red: 0.16, green: 0.20, blue: 0.33)
-            let outline = Color(red: 0.04, green: 0.06, blue: 0.12)
-            let neonCyan = Color(red: 0.22, green: 0.78, blue: 0.99)
-            let neonPink = Color(red: 0.96, green: 0.45, blue: 0.71)
-            let neonViolet = Color(red: 0.65, green: 0.55, blue: 0.98)
-            let neonEmerald = Color(red: 0.22, green: 0.88, blue: 0.58)
-            let neonGold = Color(red: 0.99, green: 0.84, blue: 0.24)
-            let neonOrange = Color(red: 0.99, green: 0.58, blue: 0.18)
-            let neonAmber = Color(red: 0.98, green: 0.64, blue: 0.26)
-            let stateGlow = rig.glowColor
+            // Warm illustration palette
+            let ink = Color(red: 0.29, green: 0.20, blue: 0.15)           // Soft espresso outline
+            let woodLight = Color(red: 0.88, green: 0.72, blue: 0.53)     // Oak desktop surface
+            let woodMid = Color(red: 0.78, green: 0.59, blue: 0.40)       // Desk front apron
+            let woodDark = Color(red: 0.62, green: 0.44, blue: 0.28)      // Stool / table legs
+            let cushionColor = Color(red: 0.96, green: 0.91, blue: 0.83)  // Cozy stool cushion
+            let blushPink = Color(red: 0.98, green: 0.60, blue: 0.64)
+            let accent = rig.accentColor
 
             let pulse = rig.transitionPulse
-            let squashX = rig.bodyScaleX * (1.0 + 0.09 * sin(pulse * .pi))
-            let squashY = rig.bodyScaleY * (1.0 - 0.08 * sin(pulse * .pi))
+            let squashX = rig.bodyScaleX * (1.0 + 0.08 * sin(pulse * .pi))
+            let squashY = rig.bodyScaleY * (1.0 - 0.07 * sin(pulse * .pi))
 
-            // 1. Ground Shadow
-            let liftFactor = max(0.68, 1.0 + rig.bodyY / 42.0)
-            let shadowW = 88.0 * liftFactor * max(1.0, squashX * 0.98)
-            let shadowH = 14.0 * liftFactor
-            let shadowRect = CGRect(x: cx - shadowW * 0.5, y: baseY + 5, width: shadowW, height: shadowH)
-            ctx.fill(Path(ellipseIn: shadowRect), with: .color(Color.black.opacity(0.32)))
-            ctx.stroke(Path(ellipseIn: shadowRect), with: .color(stateGlow.opacity(isHovered ? 0.58 : 0.30)), lineWidth: 1.4)
+            // 1. Soft Floor Shadow under Stool & Desk
+            let floorShadow = CGRect(x: cx - 72, y: floorY - 4, width: 144, height: 14)
+            ctx.fill(Path(ellipseIn: floorShadow), with: .color(Color(red: 0.24, green: 0.16, blue: 0.10).opacity(0.18)))
 
-            // Attention ripple on waiting_approval
-            let approvalW = rig.propWeight[.approvalShield] ?? 0
-            if approvalW > 0.01 {
-                let ringPhase = time.truncatingRemainder(dividingBy: 1.5) / 1.5
-                let rw = 84.0 + ringPhase * 42.0
-                let rh = 14.0 + ringPhase * 9.0
-                let ringRect = CGRect(x: cx - rw * 0.5, y: baseY + 12 - rh * 0.5, width: rw, height: rh)
+            // Warm floor ripple when waiting for approval!
+            let aprW = rig.propWeight[.approvalCard] ?? 0
+            if aprW > 0.01 {
+                let phase = time.truncatingRemainder(dividingBy: 1.5) / 1.5
+                let rw = 136.0 + phase * 34.0
+                let rh = 16.0 + phase * 8.0
                 ctx.stroke(
-                    Path(ellipseIn: ringRect),
-                    with: .color(neonOrange.opacity((1.0 - ringPhase) * 0.65 * approvalW)),
+                    Path(ellipseIn: CGRect(x: cx - rw * 0.5, y: floorY + 3 - rh * 0.5, width: rw, height: rh)),
+                    with: .color(Color(red: 0.96, green: 0.52, blue: 0.20).opacity((1.0 - phase) * 0.65 * aprW)),
                     lineWidth: 1.8
                 )
             }
 
-            // 2. Tail
+            // 2. Wooden Stool Behind Desk (凳子：木圆凳 + 坐垫 + 四条木凳腿)
+            let stoolY = deskTopY + 6
+            // Stool back legs peeking below desk
+            for lx in [-24.0, 24.0] {
+                var leg = Path()
+                leg.move(to: CGPoint(x: cx + lx, y: stoolY + 4))
+                leg.addLine(to: CGPoint(x: cx + lx * 1.18, y: floorY + 2))
+                ctx.stroke(leg, with: .color(ink), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
+                ctx.stroke(leg, with: .color(woodDark), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+            }
+            // Stool wooden seat & soft cushion peeking on left/right of cat
+            let stoolSeat = CGRect(x: cx - 35, y: stoolY - 5, width: 70, height: 13)
+            ctx.fill(Path(roundedRect: stoolSeat, cornerRadius: 6), with: .color(woodMid))
+            ctx.stroke(Path(roundedRect: stoolSeat, cornerRadius: 6), with: .color(ink), lineWidth: 1.8)
+            let cushion = CGRect(x: cx - 31, y: stoolY - 8, width: 62, height: 8)
+            ctx.fill(Path(roundedRect: cushion, cornerRadius: 4), with: .color(cushionColor))
+            ctx.stroke(Path(roundedRect: cushion, cornerRadius: 4), with: .color(ink), lineWidth: 1.4)
+
+            // 3. Fluffy Animated Cat Tail curling playfully beside the stool!
             let tailSpeed: Double = {
-                if isPetted || action == .done { return 8.2 }
-                if action == .waitingApproval { return 6.8 }
-                if action == .coding || action == .runningCmd { return 9.5 }
+                if isPetted || action == .done { return 8.0 }
+                if action == .waitingApproval { return 6.5 }
+                if action == .coding || action == .runningCmd { return 8.8 }
                 if action == .sleeping { return 1.0 }
-                return 2.6
+                return 2.4
             }()
-            let tailAmp: Double = action == .sleeping ? 3.5 : (action == .waitingApproval ? 13.0 : 10.5)
+            let tailAmp: Double = action == .sleeping ? 3.0 : 10.0
             let tailSwing = CGFloat(sin(time * tailSpeed) * tailAmp)
-            let tailStartY = baseY - 12 + rig.bodyY * 0.75
-            let tailTipY = baseY - (action == .sleeping ? 24 : 46) + rig.bodyY * 0.6
+            let tailStart = CGPoint(x: catX + 22, y: stoolY - 6 + rig.bodyY * 0.5)
+            let tailTip = CGPoint(x: catX + 54 + tailSwing, y: stoolY - 38 + rig.bodyY * 0.4)
             var tailPath = Path()
-            let tailStart = CGPoint(x: cx + 25 * squashX, y: tailStartY)
-            let tailTip = CGPoint(x: cx + 52 + tailSwing, y: tailTipY)
             tailPath.move(to: tailStart)
             tailPath.addCurve(
                 to: tailTip,
-                control1: CGPoint(x: cx + 49, y: tailStartY + 2),
-                control2: CGPoint(x: cx + 56 + tailSwing * 0.55, y: (tailStartY + tailTipY) * 0.5)
+                control1: CGPoint(x: catX + 46, y: stoolY - 4),
+                control2: CGPoint(x: catX + 56 + tailSwing * 0.5, y: stoolY - 22)
             )
-            ctx.stroke(tailPath, with: .color(outline), style: StrokeStyle(lineWidth: 11, lineCap: .round))
-            ctx.stroke(tailPath, with: .color(furDark), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
-            ctx.fill(Path(ellipseIn: CGRect(x: tailTip.x - 4.5, y: tailTip.y - 4.5, width: 9, height: 9)), with: .color(stateGlow))
+            ctx.stroke(tailPath, with: .color(ink), style: StrokeStyle(lineWidth: 11.5, lineCap: .round))
+            ctx.stroke(tailPath, with: .color(coat.furPrimary), style: StrokeStyle(lineWidth: 8.0, lineCap: .round))
+            // Cute fluffy striped tail tip
+            ctx.fill(Path(ellipseIn: CGRect(x: tailTip.x - 4.5, y: tailTip.y - 4.5, width: 9, height: 9)), with: .color(coat.furStripe))
 
-            // 3. Body Group (with agent brand-colored collar!)
-            let bodyAnchorY = baseY - 10 + rig.bodyY
+            // 4. Fluffy Kitten Body sitting on Stool (behind the desk!)
+            let bodyCenterY = deskTopY - 8 + rig.bodyY
             ctx.drawLayer { bodyCtx in
-                bodyCtx.translateBy(x: cx, y: bodyAnchorY)
+                bodyCtx.translateBy(x: catX, y: bodyCenterY)
                 bodyCtx.rotate(by: Angle(degrees: rig.bodyTilt))
                 bodyCtx.scaleBy(x: squashX, y: squashY)
 
-                let bodyRect = CGRect(x: -31, y: -34, width: 62, height: 48)
-                let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 24)
-                bodyCtx.fill(bodyPath, with: .color(furDark))
-                bodyCtx.stroke(bodyPath, with: .color(outline), lineWidth: 2.2)
+                let bodyRect = CGRect(x: -29, y: -26, width: 58, height: 44)
+                let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 22)
+                bodyCtx.fill(bodyPath, with: .color(coat.furPrimary))
+                bodyCtx.stroke(bodyPath, with: .color(ink), lineWidth: 2.0)
 
-                let bellyRect = CGRect(x: -17, y: -22, width: 34, height: 28)
-                bodyCtx.fill(Path(roundedRect: bellyRect, cornerRadius: 14), with: .color(furMid))
+                // Soft cream belly patch
+                let bellyRect = CGRect(x: -16, y: -15, width: 32, height: 28)
+                bodyCtx.fill(Path(roundedRect: bellyRect, cornerRadius: 14), with: .color(coat.furBelly))
 
-                let corePulse = 0.70 + 0.30 * sin(time * 4.2)
-                var corePath = Path()
-                corePath.move(to: CGPoint(x: 0, y: -15))
-                corePath.addLine(to: CGPoint(x: 6, y: -9))
-                corePath.addLine(to: CGPoint(x: 0, y: -3))
-                corePath.addLine(to: CGPoint(x: -6, y: -9))
-                corePath.closeSubpath()
-                bodyCtx.fill(corePath, with: .color(stateGlow.opacity(corePulse)))
+                // Cute cozy fabric collar ribbon + little golden bell (agent brand color!)
+                let ribbonRect = CGRect(x: -21, y: -24, width: 42, height: 6.5)
+                bodyCtx.fill(Path(roundedRect: ribbonRect, cornerRadius: 3.2), with: .color(brandColor))
+                bodyCtx.stroke(Path(roundedRect: ribbonRect, cornerRadius: 3.2), with: .color(ink), lineWidth: 1.3)
 
-                // Agent brand-colored collar for instant identity recognition
-                let collarRect = CGRect(x: -23, y: -32, width: 46, height: 7)
-                bodyCtx.fill(Path(roundedRect: collarRect, cornerRadius: 3.5), with: .color(brandColor.opacity(0.90)))
-                bodyCtx.fill(Path(ellipseIn: CGRect(x: -4, y: -28, width: 8, height: 8)), with: .color(.white.opacity(0.92)))
+                // Little golden bell on collar
+                let bell = CGRect(x: -4.5, y: -20, width: 9, height: 9)
+                bodyCtx.fill(Path(ellipseIn: bell), with: .color(Color(red: 0.99, green: 0.84, blue: 0.34)))
+                bodyCtx.stroke(Path(ellipseIn: bell), with: .color(ink), lineWidth: 1.2)
             }
 
-            // 4. Head Group
+            // 5. Fluffy Illustrated Kitten Head (Expressive & Alive — NO Sci-Fi Visor!)
             let headCenter = CGPoint(
-                x: cx + rig.headX,
-                y: baseY - 60 + rig.bodyY * 0.72 + rig.headY
+                x: catX + rig.headX,
+                y: deskTopY - 50 + rig.bodyY * 0.72 + rig.headY
             )
             ctx.drawLayer { headCtx in
                 headCtx.translateBy(x: headCenter.x, y: headCenter.y)
@@ -1082,710 +1179,675 @@ struct CyberCatCanvas: View {
                 let twitchL: Double = (sin(time * 2.1) > 0.95 && action != .sleeping) ? -7.0 : 0.0
                 let twitchR: Double = (sin(time * 1.7 + 1.4) > 0.95 && action != .sleeping) ? 7.0 : 0.0
 
+                // Left Ear (soft rounded cat ear)
                 headCtx.drawLayer { eCtx in
-                    eCtx.translateBy(x: -20, y: -18)
+                    eCtx.translateBy(x: -19, y: -17)
                     eCtx.rotate(by: Angle(degrees: rig.earLeftDeg + twitchL))
-                    var leftEar = Path()
-                    leftEar.move(to: CGPoint(x: -8, y: 8))
-                    leftEar.addLine(to: CGPoint(x: -13, y: -24))
-                    leftEar.addLine(to: CGPoint(x: 12, y: -6))
-                    leftEar.closeSubpath()
-                    eCtx.fill(leftEar, with: .color(furDark))
-                    eCtx.stroke(leftEar, with: .color(outline), lineWidth: 2.2)
+                    var ear = Path()
+                    ear.move(to: CGPoint(x: -9, y: 8))
+                    ear.addQuadCurve(to: CGPoint(x: -11, y: -21), control: CGPoint(x: -14, y: -10))
+                    ear.addQuadCurve(to: CGPoint(x: 11, y: -5), control: CGPoint(x: 2, y: -18))
+                    ear.closeSubpath()
+                    eCtx.fill(ear, with: .color(coat.furPrimary))
+                    eCtx.stroke(ear, with: .color(ink), lineWidth: 2.0)
 
-                    var leftInner = Path()
-                    leftInner.move(to: CGPoint(x: -5, y: 4))
-                    leftInner.addLine(to: CGPoint(x: -9, y: -16))
-                    leftInner.addLine(to: CGPoint(x: 7, y: -5))
-                    leftInner.closeSubpath()
-                    eCtx.fill(leftInner, with: .color(stateGlow.opacity(0.78)))
+                    var inner = Path()
+                    inner.move(to: CGPoint(x: -5, y: 3))
+                    inner.addQuadCurve(to: CGPoint(x: -7, y: -13), control: CGPoint(x: -9, y: -6))
+                    inner.addQuadCurve(to: CGPoint(x: 6, y: -4), control: CGPoint(x: 1, y: -11))
+                    inner.closeSubpath()
+                    eCtx.fill(inner, with: .color(coat.earInner))
                 }
 
+                // Right Ear
                 headCtx.drawLayer { eCtx in
-                    eCtx.translateBy(x: 20, y: -18)
+                    eCtx.translateBy(x: 19, y: -17)
                     eCtx.rotate(by: Angle(degrees: rig.earRightDeg + twitchR))
-                    var rightEar = Path()
-                    rightEar.move(to: CGPoint(x: 8, y: 8))
-                    rightEar.addLine(to: CGPoint(x: 13, y: -24))
-                    rightEar.addLine(to: CGPoint(x: -12, y: -6))
-                    rightEar.closeSubpath()
-                    eCtx.fill(rightEar, with: .color(furDark))
-                    eCtx.stroke(rightEar, with: .color(outline), lineWidth: 2.2)
+                    var ear = Path()
+                    ear.move(to: CGPoint(x: 9, y: 8))
+                    ear.addQuadCurve(to: CGPoint(x: 11, y: -21), control: CGPoint(x: 14, y: -10))
+                    ear.addQuadCurve(to: CGPoint(x: -11, y: -5), control: CGPoint(x: -2, y: -18))
+                    ear.closeSubpath()
+                    eCtx.fill(ear, with: .color(coat.furPrimary))
+                    eCtx.stroke(ear, with: .color(ink), lineWidth: 2.0)
 
-                    var rightInner = Path()
-                    rightInner.move(to: CGPoint(x: 5, y: 4))
-                    rightInner.addLine(to: CGPoint(x: 9, y: -16))
-                    rightInner.addLine(to: CGPoint(x: -7, y: -5))
-                    rightInner.closeSubpath()
-                    eCtx.fill(rightInner, with: .color(stateGlow.opacity(0.78)))
+                    var inner = Path()
+                    inner.move(to: CGPoint(x: 5, y: 3))
+                    inner.addQuadCurve(to: CGPoint(x: 7, y: -13), control: CGPoint(x: 9, y: -6))
+                    inner.addQuadCurve(to: CGPoint(x: -6, y: -4), control: CGPoint(x: -1, y: -11))
+                    inner.closeSubpath()
+                    eCtx.fill(inner, with: .color(coat.earInner))
                 }
 
-                let headRect = CGRect(x: -35, y: -28, width: 70, height: 54)
-                let headPath = Path(roundedRect: headRect, cornerRadius: 24)
-                headCtx.fill(headPath, with: .color(furMid))
-                headCtx.stroke(headPath, with: .color(outline), lineWidth: 2.2)
+                // Chubby Fluffy Cat Head
+                let headRect = CGRect(x: -33, y: -26, width: 66, height: 50)
+                let headPath = Path(roundedRect: headRect, cornerRadius: 23)
+                headCtx.fill(headPath, with: .color(coat.furPrimary))
+                headCtx.stroke(headPath, with: .color(ink), lineWidth: 2.0)
 
-                headCtx.fill(Path(roundedRect: CGRect(x: -8, y: -24, width: 16, height: 3.5), cornerRadius: 2), with: .color(brandColor.opacity(0.92)))
+                // Soft cream muzzle/lower cheek glow
+                headCtx.fill(Path(ellipseIn: CGRect(x: -18, y: 3, width: 36, height: 19)), with: .color(coat.furBelly.opacity(0.85)))
 
-                let visorRect = CGRect(x: -27, y: -12, width: 54, height: 22)
-                headCtx.fill(Path(roundedRect: visorRect, cornerRadius: 10), with: .color(Color(red: 0.05, green: 0.08, blue: 0.16)))
-                headCtx.stroke(Path(roundedRect: visorRect, cornerRadius: 10), with: .color(stateGlow.opacity(0.50)), lineWidth: 1.1)
-
-                let termW = rig.propWeight[.terminal] ?? 0
-                if termW > 0.02 {
-                    let scanY = -10.0 + (time * 26.0).truncatingRemainder(dividingBy: 18.0)
-                    headCtx.fill(
-                        Path(roundedRect: CGRect(x: -25, y: scanY, width: 50, height: 2.0), cornerRadius: 1),
-                        with: .color(neonEmerald.opacity(0.32 * termW))
-                    )
+                // Cute Forehead Tabby Stripes (3 little fur marks!)
+                for (sx, sh) in [(-6.5, 6.5), (0.0, 8.5), (6.5, 6.5)] {
+                    let stripe = CGRect(x: sx - 1.6, y: -24.5, width: 3.2, height: sh)
+                    headCtx.fill(Path(roundedRect: stripe, cornerRadius: 1.6), with: .color(coat.furStripe))
                 }
 
-                drawEyes(in: &headCtx, action: action, isPetted: isPetted, time: time, glow: stateGlow, neonCyan: neonCyan, neonGold: neonGold, neonOrange: neonOrange)
-
-                let whiskerColor = stateGlow.opacity(0.60)
+                // Cute Cheek Stripes / Tufts
                 for side in [-1.0, 1.0] {
                     let s = CGFloat(side)
-                    var w1 = Path()
-                    w1.move(to: CGPoint(x: s * 30, y: 2))
-                    w1.addLine(to: CGPoint(x: s * 42, y: -1))
-                    headCtx.stroke(w1, with: .color(whiskerColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    var tuft1 = Path()
+                    tuft1.move(to: CGPoint(x: s * 28, y: 1))
+                    tuft1.addLine(to: CGPoint(x: s * 39, y: -1))
+                    headCtx.stroke(tuft1, with: .color(ink.opacity(0.65)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
 
-                    var w2 = Path()
-                    w2.move(to: CGPoint(x: s * 30, y: 7))
-                    w2.addLine(to: CGPoint(x: s * 41, y: 9))
-                    headCtx.stroke(w2, with: .color(whiskerColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    var tuft2 = Path()
+                    tuft2.move(to: CGPoint(x: s * 28, y: 6))
+                    tuft2.addLine(to: CGPoint(x: s * 39, y: 8))
+                    headCtx.stroke(tuft2, with: .color(ink.opacity(0.65)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                 }
 
-                let blushAlpha = (isPetted || action == .done || action == .waitingApproval) ? 0.65 : 0.30
-                headCtx.fill(Path(ellipseIn: CGRect(x: -27, y: 9, width: 9, height: 5)), with: .color(neonPink.opacity(blushAlpha)))
-                headCtx.fill(Path(ellipseIn: CGRect(x: 18, y: 9, width: 9, height: 5)), with: .color(neonPink.opacity(blushAlpha)))
+                // Rosy Peach Blush
+                let blushAlpha = (isPetted || action == .done || action == .waitingApproval) ? 0.72 : 0.42
+                headCtx.fill(Path(ellipseIn: CGRect(x: -25, y: 5, width: 10, height: 5.5)), with: .color(blushPink.opacity(blushAlpha)))
+                headCtx.fill(Path(ellipseIn: CGRect(x: 15, y: 5, width: 10, height: 5.5)), with: .color(blushPink.opacity(blushAlpha)))
 
-                let errW = rig.propWeight[.errorBadge] ?? 0
+                // Expressive Warm Cat Eyes!
+                drawWarmCatEyes(in: &headCtx, action: action, isPetted: isPetted, time: time, ink: ink)
+
+                // Cute Sweat Drop on Error
+                let errW = rig.propWeight[.errorSteam] ?? 0
                 if errW > 0.05 {
-                    let dropY = -16.0 + (time * 14.0).truncatingRemainder(dividingBy: 12.0)
+                    let dropY = -14.0 + (time * 13.0).truncatingRemainder(dividingBy: 11.0)
                     var drop = Path()
-                    drop.move(to: CGPoint(x: 26, y: dropY - 4))
-                    drop.addQuadCurve(to: CGPoint(x: 26, y: dropY + 4), control: CGPoint(x: 30, y: dropY + 2))
-                    drop.addQuadCurve(to: CGPoint(x: 26, y: dropY - 4), control: CGPoint(x: 22, y: dropY + 2))
-                    headCtx.fill(drop, with: .color(neonCyan.opacity(0.85 * errW)))
+                    drop.move(to: CGPoint(x: 24, y: dropY - 4))
+                    drop.addQuadCurve(to: CGPoint(x: 24, y: dropY + 4), control: CGPoint(x: 28, y: dropY + 2))
+                    drop.addQuadCurve(to: CGPoint(x: 24, y: dropY - 4), control: CGPoint(x: 20, y: dropY + 2))
+                    headCtx.fill(drop, with: .color(Color(red: 0.40, green: 0.78, blue: 0.98).opacity(0.9 * errW)))
                 }
 
+                // Cute Pink Nose & Mouth
                 var nose = Path()
-                nose.move(to: CGPoint(x: -3, y: 9))
-                nose.addLine(to: CGPoint(x: 3, y: 9))
-                nose.addLine(to: CGPoint(x: 0, y: 12))
+                nose.move(to: CGPoint(x: -3.2, y: 6.5))
+                nose.addLine(to: CGPoint(x: 3.2, y: 6.5))
+                nose.addLine(to: CGPoint(x: 0, y: 9.8))
                 nose.closeSubpath()
-                headCtx.fill(nose, with: .color(neonPink))
+                headCtx.fill(nose, with: .color(Color(red: 0.96, green: 0.54, blue: 0.58)))
 
                 var mouth = Path()
                 if action == .responding {
                     let open = CGFloat(abs(sin(time * 11.0))) * 4.5 + 1.5
-                    headCtx.fill(Path(ellipseIn: CGRect(x: -4, y: 12, width: 8, height: open)), with: .color(neonPink.opacity(0.85)))
+                    headCtx.fill(Path(ellipseIn: CGRect(x: -3.8, y: 10, width: 7.6, height: open)), with: .color(Color(red: 0.92, green: 0.48, blue: 0.52)))
+                    headCtx.stroke(Path(ellipseIn: CGRect(x: -3.8, y: 10, width: 7.6, height: open)), with: .color(ink), lineWidth: 1.2)
                 } else if action == .waitingApproval {
-                    headCtx.fill(Path(ellipseIn: CGRect(x: -3.2, y: 13, width: 6.4, height: 4.2)), with: .color(neonPink.opacity(0.82)))
+                    headCtx.fill(Path(ellipseIn: CGRect(x: -3.0, y: 11, width: 6.0, height: 4.0)), with: .color(Color(red: 0.94, green: 0.52, blue: 0.56)))
                 } else if action == .error {
-                    mouth.move(to: CGPoint(x: -5, y: 16))
-                    mouth.addQuadCurve(to: CGPoint(x: 5, y: 16), control: CGPoint(x: 0, y: 12))
-                    headCtx.stroke(mouth, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    mouth.move(to: CGPoint(x: -5, y: 14))
+                    mouth.addQuadCurve(to: CGPoint(x: 5, y: 14), control: CGPoint(x: 0, y: 10))
+                    headCtx.stroke(mouth, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 } else {
-                    mouth.move(to: CGPoint(x: -6, y: 13.5))
-                    mouth.addQuadCurve(to: CGPoint(x: 0, y: 13.5), control: CGPoint(x: -3, y: 17))
-                    mouth.addQuadCurve(to: CGPoint(x: 6, y: 13.5), control: CGPoint(x: 3, y: 17))
-                    headCtx.stroke(mouth, with: .color(.white.opacity(0.88)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    mouth.move(to: CGPoint(x: -6, y: 11.5))
+                    mouth.addQuadCurve(to: CGPoint(x: 0, y: 11.2), control: CGPoint(x: -3, y: 15.2))
+                    mouth.addQuadCurve(to: CGPoint(x: 6, y: 11.5), control: CGPoint(x: 3, y: 15.2))
+                    headCtx.stroke(mouth, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 }
             }
 
-            // 5. Foreground Desk Props
-            if let kbW = rig.propWeight[.keyboard], kbW > 0.01 {
-                drawDeckProp(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.4, time: time, weight: kbW,
-                             primary: neonCyan, secondary: neonViolet, accent: neonPink, isTerminal: false)
+            // 6. Cozy Wooden Desk in Front of the Kitten (面前的小木桌！)
+            // Desk legs
+            for dx in [-56.0, 56.0] {
+                let legRect = CGRect(x: cx + dx - 3.5, y: deskTopY + 12, width: 7, height: floorY - deskTopY - 10)
+                ctx.fill(Path(roundedRect: legRect, cornerRadius: 2.5), with: .color(woodDark))
+                ctx.stroke(Path(roundedRect: legRect, cornerRadius: 2.5), with: .color(ink), lineWidth: 1.6)
             }
-            if let termWeight = rig.propWeight[.terminal], termWeight > 0.01 {
-                drawDeckProp(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.4, time: time, weight: termWeight,
-                             primary: neonEmerald, secondary: neonCyan, accent: neonGold, isTerminal: true)
-            }
-            if let bookW = rig.propWeight[.holoBook], bookW > 0.01 {
-                drawReadingHoloDoc(in: &ctx, cx: cx, baseY: baseY + rig.bodyY * 0.5, time: time, weight: bookW, cyan: neonCyan)
+            // Desk front apron / drawer panel
+            let apronRect = CGRect(x: cx - 64, y: deskTopY + 7, width: 128, height: 17)
+            ctx.fill(Path(roundedRect: apronRect, cornerRadius: 4), with: .color(woodMid))
+            ctx.stroke(Path(roundedRect: apronRect, cornerRadius: 4), with: .color(ink), lineWidth: 1.8)
+            // Desk top wooden plank
+            let topRect = CGRect(x: cx - 72, y: deskTopY - 2, width: 144, height: 11)
+            ctx.fill(Path(roundedRect: topRect, cornerRadius: 4.5), with: .color(woodLight))
+            ctx.stroke(Path(roundedRect: topRect, cornerRadius: 4.5), with: .color(ink), lineWidth: 1.8)
+            // Subtle warm top highlight strip
+            ctx.fill(Path(roundedRect: CGRect(x: cx - 66, y: deskTopY, width: 132, height: 2.5), cornerRadius: 1.2), with: .color(.white.opacity(0.35)))
+
+            // 7. Desk Props: Tiny Potted Succulent (left) + Steaming Coffee Mug (right) + Open Paper Book (reading)!
+            drawDeskSucculent(in: &ctx, x: cx - 56, deskY: deskTopY - 2, ink: ink)
+            drawSteamingMug(in: &ctx, x: cx + 54, deskY: deskTopY - 2, time: time, ink: ink, accent: brandColor)
+
+            if let bookW = rig.propWeight[.openBook], bookW > 0.02 {
+                drawOpenPaperBook(in: &ctx, x: cx - 36, deskY: deskTopY - 2, time: time, weight: bookW, ink: ink)
             }
 
-            // 6. Articulated Paws
-            let pawOriginY = baseY + rig.bodyY * 0.65
-            let lp = CGRect(x: cx + rig.leftPawX - 7.5, y: pawOriginY + rig.leftPawY - 5.5, width: 15, height: 11)
-            let rp = CGRect(x: cx + rig.rightPawX - 7.5, y: pawOriginY + rig.rightPawY - 5.5, width: 15, height: 11)
-            ctx.fill(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(furMid))
-            ctx.stroke(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-            ctx.fill(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(furMid))
-            ctx.stroke(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(outline), lineWidth: 1.8)
-            if rig.leftPawY < -18 {
-                ctx.fill(Path(ellipseIn: CGRect(x: lp.midX - 2.5, y: lp.midY - 2, width: 5, height: 4)), with: .color(neonPink.opacity(0.75)))
+            // 8. Fluffy Paws (behind or resting on desk & laptop keyboard!)
+            let pawBaseY = deskTopY - 3
+            let lp = CGRect(x: catX + rig.leftPawX - 7.5, y: pawBaseY + rig.leftPawY - 5.5, width: 15, height: 11)
+            let rp = CGRect(x: catX + rig.rightPawX - 7.5, y: pawBaseY + rig.rightPawY - 5.5, width: 15, height: 11)
+            ctx.fill(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(coat.pawColor))
+            ctx.stroke(Path(roundedRect: lp, cornerRadius: 5.5), with: .color(ink), lineWidth: 1.7)
+            ctx.fill(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(coat.pawColor))
+            ctx.stroke(Path(roundedRect: rp, cornerRadius: 5.5), with: .color(ink), lineWidth: 1.7)
+            // Cute pink toe-beans when paws are raised high (waving / cheering / thinking)!
+            if rig.leftPawY < -10 {
+                ctx.fill(Path(ellipseIn: CGRect(x: lp.midX - 2.6, y: lp.midY - 2, width: 5.2, height: 4.0)), with: .color(blushPink.opacity(0.85)))
             }
-            if rig.rightPawY < -18 {
-                ctx.fill(Path(ellipseIn: CGRect(x: rp.midX - 2.5, y: rp.midY - 2, width: 5, height: 4)), with: .color(neonPink.opacity(0.75)))
+            if rig.rightPawY < -10 {
+                ctx.fill(Path(ellipseIn: CGRect(x: rp.midX - 2.6, y: rp.midY - 2, width: 5.2, height: 4.0)), with: .color(blushPink.opacity(0.85)))
             }
 
-            // 7. Floating Overlay Props
-            if let w = rig.propWeight[.approvalShield], w > 0.01 {
-                drawApprovalShieldBadge(in: &ctx, cx: cx + 48, cy: headCenter.y - 16, time: time, weight: w, orange: neonOrange, gold: neonGold)
+            // 9. Cute Open Laptop on the Desk (桌子上的笔记本电脑!)
+            drawDeskLaptop(
+                in: &ctx,
+                cx: cx,
+                deskY: deskTopY - 2,
+                time: time,
+                action: action,
+                accent: accent,
+                brandColor: brandColor,
+                ink: ink
+            )
+
+            // 10. Desk-Mounted Identity Nameplate (直接镶嵌在木桌正面的身份铭牌，整体感拉满!)
+            if let badge = badgeText, !badge.isEmpty {
+                drawDeskNameplate(in: &ctx, cx: cx, y: deskTopY + 15.5, badge: badge, brandColor: brandColor, ink: ink)
             }
+
+            // 11. Floating Story Props (Lightbulb / Approval Card / Magnifying Glass / Paper Plane / Gears / Sparkles / Hearts / Zzz)
             if let w = rig.propWeight[.lightbulb], w > 0.01 {
-                drawThinkingLightbulb(in: &ctx, cx: cx + 44, topY: headCenter.y - 26, time: time, weight: w, gold: neonGold, cyan: neonCyan)
+                drawThinkingLightbulb(in: &ctx, cx: headCenter.x + 42, topY: headCenter.y - 24, time: time, weight: w, ink: ink)
             }
-            if let w = rig.propWeight[.radarGlass], w > 0.01 {
-                let glassX = cx + rig.leftPawX - 10
-                let glassY = pawOriginY + rig.leftPawY - 12
-                drawSearchRadar(in: &ctx, cx: glassX, cy: glassY, time: time, weight: w, teal: Color(red: 0.20, green: 0.86, blue: 0.82))
+            if let w = rig.propWeight[.approvalCard], w > 0.01 {
+                drawApprovalSign(in: &ctx, cx: headCenter.x + 44, cy: headCenter.y - 16, time: time, weight: w, ink: ink)
             }
-            if let w = rig.propWeight[.miniDrones], w > 0.01 {
-                drawOrbitingMiniDrones(in: &ctx, cx: cx, cy: headCenter.y - 8, time: time, weight: w, pink: neonPink, cyan: neonCyan)
+            if let w = rig.propWeight[.magnifyingGlass], w > 0.01 {
+                drawMagnifyingGlass(in: &ctx, cx: catX + rig.leftPawX - 8, cy: pawBaseY + rig.leftPawY - 10, time: time, weight: w, ink: ink)
             }
-            if let w = rig.propWeight[.gears], w > 0.01 {
-                drawInterlockingGears(in: &ctx, cx: cx + 46, cy: headCenter.y - 22, time: time, weight: w, amber: neonAmber, cyan: neonCyan)
+            if let w = rig.propWeight[.codingSparks], w > 0.01 {
+                drawCodingNotes(in: &ctx, cx: cx, topY: deskTopY - 24, time: time, weight: w, color: accent)
+            }
+            if let w = rig.propWeight[.terminalGlow], w > 0.01 {
+                drawTerminalBubbles(in: &ctx, cx: cx, topY: deskTopY - 24, time: time, weight: w, ink: ink)
+            }
+            if let w = rig.propWeight[.helperPlane], w > 0.01 {
+                drawPaperAirplaneHelper(in: &ctx, cx: headCenter.x + 42, cy: headCenter.y - 18, time: time, weight: w, brandColor: brandColor, ink: ink)
+            }
+            if let w = rig.propWeight[.toolsGears], w > 0.01 {
+                drawCozyGears(in: &ctx, cx: headCenter.x + 44, cy: headCenter.y - 20, time: time, weight: w, ink: ink)
             }
             if let w = rig.propWeight[.chatBubbles], w > 0.01 {
-                drawRespondingBubbles(in: &ctx, cx: cx + 44, cy: headCenter.y - 12, time: time, weight: w, color: neonEmerald)
+                drawWarmChatDots(in: &ctx, cx: headCenter.x + 42, cy: headCenter.y - 12, time: time, weight: w, color: accent)
             }
             if let w = rig.propWeight[.sparkles], w > 0.01 {
-                drawCelebrationSparkles(in: &ctx, cx: cx, topY: headCenter.y - 18, time: time, weight: w, cyan: neonCyan, gold: neonGold)
+                drawCelebrationSparkles(in: &ctx, cx: headCenter.x, topY: headCenter.y - 18, time: time, weight: w)
             }
             if let w = rig.propWeight[.hearts], w > 0.01 {
-                drawFloatingHearts(in: &ctx, cx: cx, topY: headCenter.y - 34, time: time, weight: w, color: neonPink)
+                drawFloatingHearts(in: &ctx, cx: headCenter.x, topY: headCenter.y - 30, time: time, weight: w)
             }
             if let w = rig.propWeight[.zzz], w > 0.01 {
-                drawSleepingZzz(in: &ctx, cx: cx + 30, topY: headCenter.y - 20, time: time, weight: w, color: neonCyan.opacity(0.88))
+                drawSleepingZzz(in: &ctx, cx: headCenter.x + 28, topY: headCenter.y - 18, time: time, weight: w, ink: ink)
             }
-            if let w = rig.propWeight[.errorBadge], w > 0.01 {
-                drawErrorAlert(in: &ctx, cx: cx + 44, topY: headCenter.y - 24, time: time, weight: w)
+            if let w = rig.propWeight[.errorSteam], w > 0.01 {
+                drawErrorBadge(in: &ctx, cx: headCenter.x + 42, topY: headCenter.y - 22, time: time, weight: w, ink: ink)
             }
-            if let w = rig.propWeight[.sonarRing], w > 0.01 {
-                drawListeningPulse(in: &ctx, cx: cx, cy: headCenter.y - 20, time: time, weight: w, cyan: neonCyan)
+            if let w = rig.propWeight[.listeningNote], w > 0.01 {
+                drawListeningAlert(in: &ctx, cx: headCenter.x + 36, topY: headCenter.y - 26, time: time, weight: w, accent: accent)
             }
         }
     }
 
-    // MARK: - Eyes
+    // MARK: - Warm Expressive Eyes (No Visor!)
 
-    private func drawEyes(
+    private func drawWarmCatEyes(
         in ctx: inout GraphicsContext,
         action: PetAction,
         isPetted: Bool,
         time: TimeInterval,
-        glow: Color,
-        neonCyan: Color,
-        neonGold: Color,
-        neonOrange: Color
+        ink: Color
     ) {
         if isPetted || action == .done {
-            for x in [-13.0, 13.0] {
+            for x in [-13.5, 13.5] {
                 var arc = Path()
                 arc.move(to: CGPoint(x: x - 6, y: 1))
-                arc.addQuadCurve(to: CGPoint(x: x + 6, y: 1), control: CGPoint(x: x, y: -8))
-                ctx.stroke(arc, with: .color(glow), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                arc.addQuadCurve(to: CGPoint(x: x + 6, y: 1), control: CGPoint(x: x, y: -7.5))
+                ctx.stroke(arc, with: .color(ink), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
             }
             return
         }
 
         if action == .sleeping {
-            for x in [-13.0, 13.0] {
+            for x in [-13.5, 13.5] {
                 var line = Path()
                 line.move(to: CGPoint(x: x - 6, y: 0))
-                line.addQuadCurve(to: CGPoint(x: x + 6, y: 0), control: CGPoint(x: x, y: 3))
-                ctx.stroke(line, with: .color(neonCyan.opacity(0.65)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                line.addQuadCurve(to: CGPoint(x: x + 6, y: 0), control: CGPoint(x: x, y: 3.5))
+                ctx.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
             }
             return
         }
 
         if action == .error {
-            let errColor = Color(red: 0.98, green: 0.44, blue: 0.52)
-            for x in [-13.0, 13.0] {
+            for x in [-13.5, 13.5] {
                 var x1 = Path()
-                x1.move(to: CGPoint(x: x - 4.5, y: -5))
-                x1.addLine(to: CGPoint(x: x + 4.5, y: 4))
-                ctx.stroke(x1, with: .color(errColor), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-
+                x1.move(to: CGPoint(x: x - 4.5, y: -4.5))
+                x1.addLine(to: CGPoint(x: x + 4.5, y: 4.5))
+                ctx.stroke(x1, with: .color(ink), style: StrokeStyle(lineWidth: 2.3, lineCap: .round))
                 var x2 = Path()
-                x2.move(to: CGPoint(x: x + 4.5, y: -5))
-                x2.addLine(to: CGPoint(x: x - 4.5, y: 4))
-                ctx.stroke(x2, with: .color(errColor), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                x2.move(to: CGPoint(x: x + 4.5, y: -4.5))
+                x2.addLine(to: CGPoint(x: x - 4.5, y: 4.5))
+                ctx.stroke(x2, with: .color(ink), style: StrokeStyle(lineWidth: 2.3, lineCap: .round))
             }
             return
         }
 
         if action == .coding || action == .runningCmd {
+            // Focused cute "> <" concentrating coder eyes
             var left = Path()
-            left.move(to: CGPoint(x: -18, y: -5))
-            left.addLine(to: CGPoint(x: -9, y: -1))
-            left.addLine(to: CGPoint(x: -18, y: 3))
-            ctx.stroke(left, with: .color(glow), style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+            left.move(to: CGPoint(x: -18, y: -4.5))
+            left.addLine(to: CGPoint(x: -9.5, y: -0.5))
+            left.addLine(to: CGPoint(x: -18, y: 3.5))
+            ctx.stroke(left, with: .color(ink), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 
             var right = Path()
-            right.move(to: CGPoint(x: 18, y: -5))
-            right.addLine(to: CGPoint(x: 9, y: -1))
-            right.addLine(to: CGPoint(x: 18, y: 3))
-            ctx.stroke(right, with: .color(glow), style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+            right.move(to: CGPoint(x: 18, y: -4.5))
+            right.addLine(to: CGPoint(x: 9.5, y: -0.5))
+            right.addLine(to: CGPoint(x: 18, y: 3.5))
+            ctx.stroke(right, with: .color(ink), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             return
         }
 
         if action == .waitingApproval {
-            let shimmer = 0.8 + 0.2 * sin(time * 8.0)
-            for x in [-13.0, 13.0] {
-                let eyeRect = CGRect(x: x - 6.2, y: -7.5, width: 12.4, height: 13.5)
-                ctx.fill(Path(roundedRect: eyeRect, cornerRadius: 5.5), with: .color(neonOrange))
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 3.6, y: -5.5, width: 4.8 * shimmer, height: 4.8 * shimmer)), with: .color(.white))
-                ctx.fill(Path(ellipseIn: CGRect(x: x + 1.2, y: 1.0, width: 2.4, height: 2.4)), with: .color(.white.opacity(0.9)))
+            // Big glossy starry puppy eyes begging for approval!
+            let shimmer = 0.85 + 0.15 * sin(time * 8.0)
+            for x in [-13.5, 13.5] {
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 6.2, y: -7.0, width: 12.4, height: 13.5)), with: .color(ink))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 3.6, y: -5.2, width: 5.0 * shimmer, height: 5.0 * shimmer)), with: .color(.white))
+                ctx.fill(Path(ellipseIn: CGRect(x: x + 1.2, y: 1.2, width: 2.5, height: 2.5)), with: .color(.white))
             }
             return
         }
 
-        let blinkCycle = time.truncatingRemainder(dividingBy: 3.8)
-        let isBlinking = blinkCycle > 3.65 && action != .listening && action != .reading
-
+        // Natural blink
+        let blinkCycle = time.truncatingRemainder(dividingBy: 3.9)
+        let isBlinking = blinkCycle > 3.75 && action != .listening && action != .reading
         if isBlinking {
-            for x in [-13.0, 13.0] {
+            for x in [-13.5, 13.5] {
                 var line = Path()
-                line.move(to: CGPoint(x: x - 6, y: -1))
-                line.addLine(to: CGPoint(x: x + 6, y: -1))
-                ctx.stroke(line, with: .color(glow), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                line.move(to: CGPoint(x: x - 5.5, y: -0.5))
+                line.addLine(to: CGPoint(x: x + 5.5, y: -0.5))
+                ctx.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
             }
             return
         }
 
-        let eyeColor = action == .thinking ? neonGold : glow
         let lookX: CGFloat = {
-            if action == .reading { return CGFloat(sin(time * 4.2) * 4.4) }
-            if action == .searching { return CGFloat(sin(time * 2.3) * 4.5) }
-            if action == .thinking { return CGFloat(sin(time * 1.9) * 3.4) }
+            if action == .reading { return CGFloat(sin(time * 4.0) * 3.8) }
+            if action == .searching { return CGFloat(sin(time * 2.2) * 3.8) }
+            if action == .thinking { return CGFloat(sin(time * 1.8) * 3.0) }
             if action == .idle {
                 let cycle = time.truncatingRemainder(dividingBy: 12.0)
-                if cycle > 3.2 && cycle < 5.6 {
-                    return CGFloat(sin((cycle - 3.2) / 2.4 * .pi) * 3.5)
+                if cycle > 3.0 && cycle < 5.5 {
+                    return CGFloat(sin((cycle - 3.0) / 2.5 * .pi) * 3.2)
                 }
             }
             return 0
         }()
         let lookY: CGFloat = {
             if action == .reading { return 2.4 }
-            if action == .thinking { return -2.4 }
+            if action == .thinking { return -2.2 }
             return 0
         }()
 
-        for x in [-13.0, 13.0] {
-            let eyeRect = CGRect(x: x - 5.5 + lookX * 0.4, y: -7 + lookY * 0.35, width: 11, height: 12)
-            ctx.fill(Path(roundedRect: eyeRect, cornerRadius: 4.5), with: .color(eyeColor))
-            let specRect = CGRect(x: x - 3 + lookX * 0.6, y: -5 + lookY * 0.5, width: 3.5, height: 3.5)
-            ctx.fill(Path(roundedRect: specRect, cornerRadius: 1), with: .color(.white))
+        // Warm glossy dark espresso eyes with big cute highlights
+        for x in [-13.5, 13.5] {
+            let eyeRect = CGRect(x: x - 5.4 + lookX * 0.4, y: -6.2 + lookY * 0.35, width: 10.8, height: 11.6)
+            ctx.fill(Path(ellipseIn: eyeRect), with: .color(ink))
+            ctx.fill(Path(ellipseIn: CGRect(x: x - 2.8 + lookX * 0.55, y: -4.4 + lookY * 0.45, width: 4.0, height: 4.0)), with: .color(.white))
+            ctx.fill(Path(ellipseIn: CGRect(x: x + 1.0 + lookX * 0.55, y: 1.0 + lookY * 0.45, width: 1.8, height: 1.8)), with: .color(.white.opacity(0.85)))
         }
     }
 
-    // MARK: - Smoothly Cross-Faded Props
+    // MARK: - Desk Objects (Laptop, Steaming Mug, Succulent, Book, Nameplate)
 
-    private func drawDeckProp(
+    private func drawDeskLaptop(
         in ctx: inout GraphicsContext,
         cx: CGFloat,
-        baseY: CGFloat,
+        deskY: CGFloat,
         time: TimeInterval,
-        weight: Double,
-        primary: Color,
-        secondary: Color,
+        action: PetAction,
         accent: Color,
-        isTerminal: Bool
+        brandColor: Color,
+        ink: Color
     ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
-            let scale = 0.78 + 0.22 * weight
-            layer.translateBy(x: cx, y: baseY - 3)
-            layer.scaleBy(x: scale, y: scale)
+        let isSleeping = action == .sleeping
+        let baseRect = CGRect(x: cx - 29, y: deskY - 3.5, width: 58, height: 4.5)
+        ctx.fill(Path(roundedRect: baseRect, cornerRadius: 2), with: .color(Color(red: 0.78, green: 0.80, blue: 0.84)))
+        ctx.stroke(Path(roundedRect: baseRect, cornerRadius: 2), with: .color(ink), lineWidth: 1.5)
 
-            let kbRect = CGRect(x: -38, y: -10, width: 76, height: 20)
-            let kbPath = Path(roundedRect: kbRect, cornerRadius: 5)
-            layer.fill(kbPath, with: .color(Color(red: 0.04, green: 0.09, blue: 0.18).opacity(0.94)))
-            layer.stroke(kbPath, with: .color(primary), lineWidth: 1.5)
-
-            if isTerminal {
-                let prompt = Text(">_")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(primary)
-                layer.draw(prompt, at: CGPoint(x: -20, y: 0))
-
-                let activeBar = Int(time * 9.0) % 3
-                for i in 0..<3 {
-                    let w: CGFloat = i == activeBar ? 28 : 16
-                    layer.fill(
-                        Path(roundedRect: CGRect(x: -4, y: -6 + CGFloat(i) * 4.8, width: w, height: 2.5), cornerRadius: 1),
-                        with: .color(i == activeBar ? primary : secondary.opacity(0.5))
-                    )
-                }
-            } else {
-                let activeKey = Int(time * 16.0) % 10
-                for row in 0..<2 {
-                    for col in 0..<5 {
-                        let idx = row * 5 + col
-                        let kx = -32 + CGFloat(col) * 13.0
-                        let ky = -6 + CGFloat(row) * 7.0
-                        let keyColor: Color = (idx == activeKey || (idx + 3) % 10 == activeKey)
-                            ? accent
-                            : secondary.opacity(0.55)
-                        layer.fill(
-                            Path(roundedRect: CGRect(x: kx, y: ky, width: 9.8, height: 4.2), cornerRadius: 1.2),
-                            with: .color(keyColor)
-                        )
-                    }
-                }
-            }
-
-            let glyphs = isTerminal ? ["$", "0", "1", ">"] : ["<", "/", "{", "}"]
-            for i in 0..<4 {
-                let phase = (time * 2.1 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1.0)
-                let sx = CGFloat(sin(Double(i) * 2.1 + time * 3.0) * 30.0)
-                let sy = -12 - CGFloat(phase) * 30.0
-                let alpha = (1.0 - phase) * 0.9
-                let glyph = Text(glyphs[i])
-                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle((i % 2 == 0 ? primary : accent).opacity(alpha))
-                layer.draw(glyph, at: CGPoint(x: sx, y: sy))
-            }
+        if isSleeping {
+            // Laptop closed neatly while kitty naps on the desk!
+            let closedLid = CGRect(x: cx - 26, y: deskY - 7.5, width: 52, height: 4.5)
+            ctx.fill(Path(roundedRect: closedLid, cornerRadius: 2), with: .color(Color(red: 0.90, green: 0.91, blue: 0.94)))
+            ctx.stroke(Path(roundedRect: closedLid, cornerRadius: 2), with: .color(ink), lineWidth: 1.5)
+            return
         }
-    }
 
-    private func drawReadingHoloDoc(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        baseY: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        cyan: Color
-    ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
-            let bob = CGFloat(sin(time * 2.8) * 2.0)
-            let scale = 0.8 + 0.2 * weight
-            layer.translateBy(x: cx, y: baseY - 12 + bob)
-            layer.scaleBy(x: scale, y: scale)
+        // Open laptop lid (back shell facing viewer, cute cream-silver laptop!)
+        let lidTilt: CGFloat = (action == .coding || action == .runningCmd) ? CGFloat(sin(time * 24.0) * 0.6) : 0
+        let lidRect = CGRect(x: cx - 24, y: deskY - 26 + lidTilt, width: 48, height: 24)
+        let lidPath = Path(roundedRect: lidRect, cornerRadius: 4.5)
 
-            let docRect = CGRect(x: -27, y: -15, width: 54, height: 30)
-            let docPath = Path(roundedRect: docRect, cornerRadius: 6)
-            layer.fill(docPath, with: .color(Color(red: 0.05, green: 0.11, blue: 0.22).opacity(0.93)))
-            layer.stroke(docPath, with: .color(cyan), lineWidth: 1.4)
-
-            let pageCycle = time.truncatingRemainder(dividingBy: 2.2)
-            if pageCycle > 1.85 {
-                let flipFrac = (pageCycle - 1.85) / 0.35
-                let sweepX = -24.0 + flipFrac * 48.0
-                layer.fill(
-                    Path(roundedRect: CGRect(x: sweepX, y: -13, width: 5, height: 26), cornerRadius: 2),
-                    with: .color(.white.opacity(0.45 * sin(flipFrac * .pi)))
-                )
-            }
-
-            let scanLine = Int(time * 3.0) % 4
-            for row in 0..<4 {
-                let w: CGFloat = row == 3 ? 24 : 38
-                let y = -10 + CGFloat(row) * 5.6
-                layer.fill(
-                    Path(roundedRect: CGRect(x: -19, y: y, width: w, height: 2.2), cornerRadius: 1),
-                    with: .color(row == scanLine ? .white : cyan.opacity(0.55))
-                )
-            }
-        }
-    }
-
-    private func drawApprovalShieldBadge(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        orange: Color,
-        gold: Color
-    ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
-            let bob = CGFloat(sin(time * 4.5) * 3.5)
-            let pulse = 0.88 + 0.12 * sin(time * 6.0)
-            let scale = (0.7 + 0.3 * weight) * pulse
-            layer.translateBy(x: cx, y: cy + bob)
-            layer.scaleBy(x: scale, y: scale)
-
-            layer.fill(Path(ellipseIn: CGRect(x: -16, y: -16, width: 32, height: 32)), with: .color(orange.opacity(0.24)))
-
-            var shield = Path()
-            shield.move(to: CGPoint(x: 0, y: -12))
-            shield.addLine(to: CGPoint(x: 10.5, y: -7.5))
-            shield.addLine(to: CGPoint(x: 9, y: 3))
-            shield.addQuadCurve(to: CGPoint(x: 0, y: 12), control: CGPoint(x: 6, y: 10))
-            shield.addQuadCurve(to: CGPoint(x: -9, y: 3), control: CGPoint(x: -6, y: 10))
-            shield.addLine(to: CGPoint(x: -10.5, y: -7.5))
-            shield.closeSubpath()
-
-            layer.fill(shield, with: .color(Color(red: 0.14, green: 0.08, blue: 0.04).opacity(0.92)))
-            layer.stroke(shield, with: .color(orange), lineWidth: 2.0)
-
-            let q = Text("?")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(gold)
-            layer.draw(q, at: CGPoint(x: 0, y: 0))
-        }
-    }
-
-    private func drawSearchRadar(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        teal: Color
-    ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
-            let scale = 0.75 + 0.25 * weight
-            layer.translateBy(x: cx, y: cy)
-            layer.scaleBy(x: scale, y: scale)
-
-            let phase = time.truncatingRemainder(dividingBy: 1.2) / 1.2
-            let r = 10.0 + phase * 16.0
-            layer.stroke(
-                Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)),
-                with: .color(teal.opacity((1.0 - phase) * 0.65)),
-                lineWidth: 1.4
+        // Soft warm screen glow spilling behind the top of the laptop when busy!
+        if action != .idle {
+            let glowPulse = 0.22 + 0.12 * sin(time * 4.5)
+            ctx.fill(
+                Path(ellipseIn: CGRect(x: cx - 32, y: deskY - 34, width: 64, height: 18)),
+                with: .color(accent.opacity(glowPulse))
             )
+        }
 
-            let lens = CGRect(x: -9.5, y: -9.5, width: 19, height: 19)
-            layer.fill(Path(ellipseIn: lens), with: .color(teal.opacity(0.24)))
-            layer.stroke(Path(ellipseIn: lens), with: .color(teal), lineWidth: 2.2)
-            layer.fill(Path(ellipseIn: CGRect(x: -5, y: -5.5, width: 4, height: 3)), with: .color(.white.opacity(0.75)))
+        ctx.fill(lidPath, with: .color(Color(red: 0.94, green: 0.94, blue: 0.96)))
+        ctx.stroke(lidPath, with: .color(ink), lineWidth: 1.7)
 
-            var handle = Path()
-            handle.move(to: CGPoint(x: 7, y: 7))
-            handle.addLine(to: CGPoint(x: 15, y: 15))
-            layer.stroke(handle, with: .color(teal), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+        // Subtle metallic bevel highlight on lid
+        ctx.fill(
+            Path(roundedRect: CGRect(x: cx - 21, y: deskY - 24 + lidTilt, width: 42, height: 3), cornerRadius: 1.5),
+            with: .color(.white.opacity(0.65))
+        )
+
+        // Cute Paw-Print Laptop Sticker (tinted with agent brandColor!)
+        let stickerY = deskY - 14 + lidTilt
+        ctx.fill(Path(ellipseIn: CGRect(x: cx - 4.2, y: stickerY - 2.0, width: 8.4, height: 6.4)), with: .color(brandColor.opacity(0.88)))
+        for (tx, ty) in [(-4.2, -4.6), (0.0, -5.8), (4.2, -4.6)] {
+            ctx.fill(Path(ellipseIn: CGRect(x: cx + tx - 1.6, y: stickerY + ty - 1.6, width: 3.2, height: 3.2)), with: .color(brandColor.opacity(0.88)))
         }
     }
 
-    private func drawOrbitingMiniDrones(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        pink: Color,
-        cyan: Color
-    ) {
+    private func drawSteamingMug(in ctx: inout GraphicsContext, x: CGFloat, deskY: CGFloat, time: TimeInterval, ink: Color, accent: Color) {
+        // Handle
+        let handleRect = CGRect(x: x + 4, y: deskY - 11, width: 7, height: 7)
+        ctx.stroke(Path(ellipseIn: handleRect), with: .color(ink), lineWidth: 1.6)
+        // Ceramic mug body
+        let mugRect = CGRect(x: x - 6, y: deskY - 14, width: 12, height: 14)
+        ctx.fill(Path(roundedRect: mugRect, cornerRadius: 3), with: .color(Color(red: 1.0, green: 0.98, blue: 0.94)))
+        ctx.stroke(Path(roundedRect: mugRect, cornerRadius: 3), with: .color(ink), lineWidth: 1.5)
+        // Cute colored stripe on mug
+        ctx.fill(Path(roundedRect: CGRect(x: x - 5, y: deskY - 9, width: 10, height: 3), cornerRadius: 1), with: .color(accent.opacity(0.75)))
+
+        // Gentle rising coffee steam wisps
+        for i in 0..<2 {
+            let phase = (time * 0.55 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1.0)
+            let sx = x - 2 + CGFloat(i) * 4 + CGFloat(sin(time * 2.5 + Double(i)) * 1.8)
+            let sy = deskY - 17 - CGFloat(phase * 12.0)
+            let alpha = sin(phase * .pi) * 0.45
+            ctx.fill(Path(ellipseIn: CGRect(x: sx - 2, y: sy - 2, width: 4, height: 4)), with: .color(Color(red: 0.95, green: 0.93, blue: 0.90).opacity(alpha)))
+        }
+    }
+
+    private func drawDeskSucculent(in ctx: inout GraphicsContext, x: CGFloat, deskY: CGFloat, ink: Color) {
+        // Little terracotta pot
+        var pot = Path()
+        pot.move(to: CGPoint(x: x - 6.5, y: deskY - 10))
+        pot.addLine(to: CGPoint(x: x + 6.5, y: deskY - 10))
+        pot.addLine(to: CGPoint(x: x + 5.0, y: deskY))
+        pot.addLine(to: CGPoint(x: x - 5.0, y: deskY))
+        pot.closeSubpath()
+        ctx.fill(pot, with: .color(Color(red: 0.85, green: 0.52, blue: 0.36)))
+        ctx.stroke(pot, with: .color(ink), lineWidth: 1.4)
+
+        // Cute green succulent leaves
+        let leafGreen = Color(red: 0.42, green: 0.74, blue: 0.46)
+        for (dx, dy, rw, rh) in [(-4.0, -14.0, 6.0, 8.0), (4.0, -14.0, 6.0, 8.0), (0.0, -16.5, 6.5, 9.5)] {
+            let leaf = CGRect(x: x + dx - rw * 0.5, y: deskY + dy - rh * 0.5, width: rw, height: rh)
+            ctx.fill(Path(ellipseIn: leaf), with: .color(leafGreen))
+            ctx.stroke(Path(ellipseIn: leaf), with: .color(ink), lineWidth: 1.2)
+        }
+    }
+
+    private func drawOpenPaperBook(in ctx: inout GraphicsContext, x: CGFloat, deskY: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
-            for idx in 0..<2 {
-                let phase = time * 1.9 + Double(idx) * .pi
-                let ox = cx + CGFloat(cos(phase) * 56.0)
-                let oy = cy + CGFloat(sin(phase * 1.2) * 14.0) - 8.0
+            let leftPage = CGRect(x: x - 16, y: deskY - 9, width: 16, height: 9)
+            let rightPage = CGRect(x: x, y: deskY - 9, width: 16, height: 9)
+            layer.fill(Path(roundedRect: leftPage, cornerRadius: 2), with: .color(Color(red: 1.0, green: 0.98, blue: 0.93)))
+            layer.stroke(Path(roundedRect: leftPage, cornerRadius: 2), with: .color(ink), lineWidth: 1.3)
+            layer.fill(Path(roundedRect: rightPage, cornerRadius: 2), with: .color(Color(red: 1.0, green: 0.98, blue: 0.93)))
+            layer.stroke(Path(roundedRect: rightPage, cornerRadius: 2), with: .color(ink), lineWidth: 1.3)
 
-                var link = Path()
-                link.move(to: CGPoint(x: cx, y: cy))
-                link.addLine(to: CGPoint(x: ox, y: oy))
-                layer.stroke(link, with: .color(cyan.opacity(0.28)), style: StrokeStyle(lineWidth: 1.0, dash: [3, 3]))
-
-                let body = CGRect(x: ox - 10, y: oy - 8, width: 20, height: 16)
-                layer.fill(Path(roundedRect: body, cornerRadius: 6), with: .color(pink.opacity(0.28)))
-                layer.stroke(Path(roundedRect: body, cornerRadius: 6), with: .color(pink), lineWidth: 1.4)
-
-                layer.fill(Path(ellipseIn: CGRect(x: ox - 5, y: oy - 2, width: 3.2, height: 3.2)), with: .color(cyan))
-                layer.fill(Path(ellipseIn: CGRect(x: ox + 2, y: oy - 2, width: 3.2, height: 3.2)), with: .color(cyan))
+            // Flipping page arc every 2.2s
+            let cycle = time.truncatingRemainder(dividingBy: 2.2)
+            if cycle > 1.85 {
+                let frac = (cycle - 1.85) / 0.35
+                let tipX = x + 13 - CGFloat(frac * 26.0)
+                let tipY = deskY - 9 - CGFloat(sin(frac * .pi) * 9.0)
+                var flip = Path()
+                flip.move(to: CGPoint(x: x, y: deskY - 3))
+                flip.addLine(to: CGPoint(x: tipX, y: tipY))
+                layer.stroke(flip, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
             }
         }
     }
 
-    private func drawInterlockingGears(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        amber: Color,
-        cyan: Color
-    ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
-            let scale = 0.75 + 0.25 * weight
-            layer.translateBy(x: cx, y: cy)
-            layer.scaleBy(x: scale, y: scale)
-            drawSingleGear(in: &layer, x: 0, y: 0, radius: 9.5, angle: time * 2.6, color: amber)
-            drawSingleGear(in: &layer, x: 12, y: 10, radius: 6.0, angle: -time * 4.0, color: cyan)
-        }
+    private func drawDeskNameplate(in ctx: inout GraphicsContext, cx: CGFloat, y: CGFloat, badge: String, brandColor: Color, ink: Color) {
+        let plateW: CGFloat = max(44, CGFloat(badge.count) * 11.5 + 22)
+        let plateH: CGFloat = 15.5
+        let rect = CGRect(x: cx - plateW * 0.5, y: y - plateH * 0.5, width: plateW, height: plateH)
+        ctx.fill(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.95)))
+        ctx.stroke(Path(roundedRect: rect, cornerRadius: plateH * 0.5), with: .color(brandColor), lineWidth: 1.3)
+
+        // Colored dot + crisp label mounted on desk front
+        ctx.fill(Path(ellipseIn: CGRect(x: rect.minX + 6.5, y: y - 3, width: 6, height: 6)), with: .color(brandColor))
+        let txt = Text(badge)
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+        ctx.draw(txt, at: CGPoint(x: cx + 4.5, y: y))
     }
 
-    private func drawSingleGear(in ctx: inout GraphicsContext, x: CGFloat, y: CGFloat, radius: CGFloat, angle: Double, color: Color) {
-        let teeth = 6
-        for i in 0..<teeth {
-            let a = angle + Double(i) * (.pi * 2.0 / Double(teeth))
-            var tooth = Path()
-            tooth.move(to: CGPoint(x: x + cos(a) * (radius * 0.72), y: y + sin(a) * (radius * 0.72)))
-            tooth.addLine(to: CGPoint(x: x + cos(a) * (radius * 1.15), y: y + sin(a) * (radius * 1.15)))
-            ctx.stroke(tooth, with: .color(color), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
-        }
-        ctx.stroke(Path(ellipseIn: CGRect(x: x - radius * 0.7, y: y - radius * 0.7, width: radius * 1.4, height: radius * 1.4)), with: .color(color), lineWidth: 2.2)
-        ctx.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)), with: .color(.white))
-    }
+    // MARK: - Story Floating Props (Warm Illustrated Style)
 
-    private func drawThinkingLightbulb(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        topY: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        gold: Color,
-        cyan: Color
-    ) {
+    private func drawThinkingLightbulb(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
-            let bob = CGFloat(sin(time * 3.6) * 3.0)
-            let pulse = 0.78 + 0.22 * sin(time * 5.8)
-            let scale = 0.7 + 0.3 * weight
+            let bob = CGFloat(sin(time * 3.4) * 3.0)
+            let pulse = 0.78 + 0.22 * sin(time * 5.2)
+            let gold = Color(red: 0.99, green: 0.82, blue: 0.24)
             layer.translateBy(x: cx, y: topY + bob)
-            layer.scaleBy(x: scale, y: scale)
+            layer.scaleBy(x: 0.72 + 0.28 * weight, y: 0.72 + 0.28 * weight)
 
-            layer.fill(Path(ellipseIn: CGRect(x: -20, y: 15, width: 4, height: 4)), with: .color(gold.opacity(0.65)))
-            layer.fill(Path(ellipseIn: CGRect(x: -14, y: 10, width: 5.5, height: 5.5)), with: .color(gold.opacity(0.8)))
+            layer.fill(Path(ellipseIn: CGRect(x: -18, y: 14, width: 4.5, height: 4.5)), with: .color(Color(red: 1.0, green: 0.97, blue: 0.90)))
+            layer.stroke(Path(ellipseIn: CGRect(x: -18, y: 14, width: 4.5, height: 4.5)), with: .color(ink), lineWidth: 1.0)
+            layer.fill(Path(ellipseIn: CGRect(x: -12, y: 9, width: 6, height: 6)), with: .color(Color(red: 1.0, green: 0.97, blue: 0.90)))
+            layer.stroke(Path(ellipseIn: CGRect(x: -12, y: 9, width: 6, height: 6)), with: .color(ink), lineWidth: 1.0)
 
-            layer.fill(Path(ellipseIn: CGRect(x: -15, y: -15, width: 30, height: 30)), with: .color(gold.opacity(0.24 * pulse)))
+            layer.fill(Path(ellipseIn: CGRect(x: -15, y: -15, width: 30, height: 30)), with: .color(gold.opacity(0.28 * pulse)))
             for idx in 0..<6 {
-                let angle = Double(idx) * (.pi / 3.0) + time * 0.7
-                let r1: CGFloat = 11.5
-                let r2: CGFloat = 15.5 + CGFloat(pulse * 2.0)
+                let a = Double(idx) * (.pi / 3.0) + time * 0.5
                 var ray = Path()
-                ray.move(to: CGPoint(x: cos(angle) * r1, y: sin(angle) * r1))
-                ray.addLine(to: CGPoint(x: cos(angle) * r2, y: sin(angle) * r2))
-                layer.stroke(ray, with: .color(gold.opacity(0.85)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                ray.move(to: CGPoint(x: cos(a) * 11.5, y: sin(a) * 11.5))
+                ray.addLine(to: CGPoint(x: cos(a) * (15.0 + CGFloat(pulse * 2.0)), y: sin(a) * (15.0 + CGFloat(pulse * 2.0))))
+                layer.stroke(ray, with: .color(gold), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
             }
             layer.fill(Path(ellipseIn: CGRect(x: -8.5, y: -9, width: 17, height: 17)), with: .color(gold))
-            layer.fill(Path(ellipseIn: CGRect(x: -4, y: -5.5, width: 5, height: 5)), with: .color(.white.opacity(0.85)))
-            layer.fill(Path(roundedRect: CGRect(x: -4.5, y: 7, width: 9, height: 5), cornerRadius: 2), with: .color(cyan))
+            layer.stroke(Path(ellipseIn: CGRect(x: -8.5, y: -9, width: 17, height: 17)), with: .color(ink), lineWidth: 1.5)
+            layer.fill(Path(roundedRect: CGRect(x: -4.5, y: 7, width: 9, height: 5), cornerRadius: 2), with: .color(Color(red: 0.72, green: 0.74, blue: 0.78)))
+            layer.stroke(Path(roundedRect: CGRect(x: -4.5, y: 7, width: 9, height: 5), cornerRadius: 2), with: .color(ink), lineWidth: 1.2)
         }
     }
 
-    private func drawRespondingBubbles(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        color: Color
-    ) {
+    private func drawApprovalSign(in ctx: inout GraphicsContext, cx: CGFloat, cy: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let bob = CGFloat(sin(time * 4.6) * 3.5)
+            let orange = Color(red: 0.97, green: 0.54, blue: 0.20)
+            layer.translateBy(x: cx, y: cy + bob)
+            layer.scaleBy(x: 0.72 + 0.28 * weight, y: 0.72 + 0.28 * weight)
+
+            let card = CGRect(x: -11, y: -11, width: 22, height: 22)
+            layer.fill(Path(roundedRect: card, cornerRadius: 7), with: .color(Color(red: 1.0, green: 0.96, blue: 0.90)))
+            layer.stroke(Path(roundedRect: card, cornerRadius: 7), with: .color(orange), lineWidth: 2.0)
+            let q = Text("?").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(orange)
+            layer.draw(q, at: .zero)
+        }
+    }
+
+    private func drawMagnifyingGlass(in ctx: inout GraphicsContext, cx: CGFloat, cy: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let brass = Color(red: 0.84, green: 0.62, blue: 0.30)
+            layer.translateBy(x: cx, y: cy)
+            layer.scaleBy(x: 0.75 + 0.25 * weight, y: 0.75 + 0.25 * weight)
+
+            var handle = Path()
+            handle.move(to: CGPoint(x: 6, y: 6))
+            handle.addLine(to: CGPoint(x: 14, y: 14))
+            layer.stroke(handle, with: .color(ink), style: StrokeStyle(lineWidth: 4.8, lineCap: .round))
+            layer.stroke(handle, with: .color(brass), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+
+            let lens = CGRect(x: -9, y: -9, width: 18, height: 18)
+            layer.fill(Path(ellipseIn: lens), with: .color(Color(red: 0.82, green: 0.95, blue: 0.99).opacity(0.65)))
+            layer.stroke(Path(ellipseIn: lens), with: .color(brass), lineWidth: 2.5)
+            layer.stroke(Path(ellipseIn: lens), with: .color(ink), lineWidth: 1.0)
+        }
+    }
+
+    private func drawCodingNotes(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, color: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let glyphs = ["{ }", "</>", "fn", "✓"]
+            for i in 0..<4 {
+                let phase = (time * 1.9 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1.0)
+                let sx = cx + CGFloat(sin(Double(i) * 2.1 + time * 2.6) * 26.0)
+                let sy = topY - CGFloat(phase) * 24.0
+                let alpha = (1.0 - phase) * 0.9
+                let t = Text(glyphs[i]).font(.system(size: 8.5, weight: .bold, design: .monospaced)).foregroundStyle(color.opacity(alpha))
+                layer.draw(t, at: CGPoint(x: sx, y: sy))
+            }
+        }
+    }
+
+    private func drawTerminalBubbles(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let bob = CGFloat(sin(time * 4.0) * 2.5)
+            let box = CGRect(x: cx - 14, y: topY - 12 + bob, width: 28, height: 16)
+            layer.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(Color(red: 0.16, green: 0.22, blue: 0.19)))
+            layer.stroke(Path(roundedRect: box, cornerRadius: 4), with: .color(ink), lineWidth: 1.4)
+            let t = Text(">_").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(Color(red: 0.36, green: 0.88, blue: 0.56))
+            layer.draw(t, at: CGPoint(x: cx, y: topY - 4 + bob))
+        }
+    }
+
+    private func drawPaperAirplaneHelper(in ctx: inout GraphicsContext, cx: CGFloat, cy: CGFloat, time: TimeInterval, weight: Double, brandColor: Color, ink: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let fx = cx + CGFloat(cos(time * 2.4) * 8.0)
+            let fy = cy + CGFloat(sin(time * 3.8) * 6.0)
+            var plane = Path()
+            plane.move(to: CGPoint(x: fx - 9, y: fy + 2))
+            plane.addLine(to: CGPoint(x: fx + 10, y: fy - 5))
+            plane.addLine(to: CGPoint(x: fx - 2, y: fy + 8))
+            plane.closeSubpath()
+            layer.fill(plane, with: .color(Color(red: 1.0, green: 0.98, blue: 0.94)))
+            layer.stroke(plane, with: .color(ink), lineWidth: 1.4)
+            var trail = Path()
+            trail.move(to: CGPoint(x: fx - 12, y: fy + 5))
+            trail.addLine(to: CGPoint(x: fx - 22, y: fy + 10))
+            layer.stroke(trail, with: .color(brandColor.opacity(0.65)), style: StrokeStyle(lineWidth: 1.4, dash: [3, 3]))
+        }
+    }
+
+    private func drawCozyGears(in ctx: inout GraphicsContext, cx: CGFloat, cy: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let brass = Color(red: 0.90, green: 0.62, blue: 0.28)
+            layer.translateBy(x: cx, y: cy)
+            for i in 0..<6 {
+                let a = time * 2.4 + Double(i) * (.pi / 3.0)
+                var tooth = Path()
+                tooth.move(to: CGPoint(x: cos(a) * 6.5, y: sin(a) * 6.5))
+                tooth.addLine(to: CGPoint(x: cos(a) * 10.5, y: sin(a) * 10.5))
+                layer.stroke(tooth, with: .color(brass), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+            }
+            layer.fill(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(brass))
+            layer.stroke(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(ink), lineWidth: 1.4)
+            layer.fill(Path(ellipseIn: CGRect(x: -2.5, y: -2.5, width: 5, height: 5)), with: .color(.white))
+        }
+    }
+
+    private func drawWarmChatDots(in ctx: inout GraphicsContext, cx: CGFloat, cy: CGFloat, time: TimeInterval, weight: Double, color: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
             for i in 0..<3 {
                 let phase = (time * 1.2 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
                 let x = cx + CGFloat(i) * 4.5
-                let y = cy - CGFloat(phase) * 22.0
-                let alpha = sin(phase * .pi)
-                layer.fill(Path(ellipseIn: CGRect(x: x - 3.2, y: y - 3.2, width: 6.4, height: 6.4)), with: .color(color.opacity(alpha)))
+                let y = cy - CGFloat(phase) * 20.0
+                layer.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(color.opacity(sin(phase * .pi))))
             }
         }
     }
 
-    private func drawFloatingHearts(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        topY: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        color: Color
-    ) {
+    private func drawCelebrationSparkles(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double) {
         ctx.drawLayer { layer in
             layer.opacity = weight
-            for i in 0..<3 {
-                let phase = (time * 1.1 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
-                let x = cx + CGFloat([-24, 0, 24][i]) + CGFloat(sin(time * 4.0 + Double(i)) * 4.0)
-                let y = topY - CGFloat(phase) * 26.0
-                let alpha = 1.0 - phase
-                let heart = Text("♥")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(color.opacity(alpha))
-                layer.draw(heart, at: CGPoint(x: x, y: y))
-            }
-        }
-    }
-
-    private func drawCelebrationSparkles(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        topY: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        cyan: Color,
-        gold: Color
-    ) {
-        ctx.drawLayer { layer in
-            layer.opacity = weight
+            let gold = Color(red: 0.99, green: 0.78, blue: 0.22)
+            let pink = Color(red: 0.96, green: 0.52, blue: 0.64)
             for i in 0..<6 {
                 let phase = (time * 1.5 + Double(i) * 0.16).truncatingRemainder(dividingBy: 1.0)
                 let angle = Double(i) * 0.62 - 1.55
-                let dist = CGFloat(24.0 + phase * 28.0)
+                let dist = CGFloat(24.0 + phase * 26.0)
                 let sx = cx + CGFloat(sin(angle)) * dist
-                let sy = topY - CGFloat(cos(angle)) * dist * 0.72
-                let alpha = 1.0 - phase
-                let star = Text(i % 2 == 0 ? "✦" : "★")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle((i % 2 == 0 ? gold : cyan).opacity(alpha))
+                let sy = topY - CGFloat(cos(angle)) * dist * 0.7
+                let star = Text(i % 2 == 0 ? "✦" : "★").font(.system(size: 12, weight: .bold)).foregroundStyle((i % 2 == 0 ? gold : pink).opacity(1.0 - phase))
                 layer.draw(star, at: CGPoint(x: sx, y: sy))
             }
         }
     }
 
-    private func drawSleepingZzz(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        topY: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        color: Color
-    ) {
+    private func drawFloatingHearts(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double) {
+        ctx.drawLayer { layer in
+            layer.opacity = weight
+            let pink = Color(red: 0.96, green: 0.45, blue: 0.60)
+            for i in 0..<3 {
+                let phase = (time * 1.1 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                let x = cx + CGFloat([-22, 0, 22][i]) + CGFloat(sin(time * 4.0 + Double(i)) * 4.0)
+                let y = topY - CGFloat(phase) * 24.0
+                let heart = Text("♥").font(.system(size: 13, weight: .bold)).foregroundStyle(pink.opacity(1.0 - phase))
+                layer.draw(heart, at: CGPoint(x: x, y: y))
+            }
+        }
+    }
+
+    private func drawSleepingZzz(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
             let letters = ["z", "Z", "Z"]
             for i in 0..<3 {
                 let phase = (time * 0.42 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
-                let x = cx + CGFloat(phase * 18.0) + CGFloat(sin(time * 2.0 + Double(i)) * 3.0)
-                let y = topY - CGFloat(phase * 28.0)
-                let alpha = sin(phase * .pi)
-                let sz = 10.0 + phase * 5.0
-                let txt = Text(letters[i])
-                    .font(.system(size: sz, weight: .bold, design: .rounded))
-                    .foregroundStyle(color.opacity(alpha))
+                let x = cx + CGFloat(phase * 16.0) + CGFloat(sin(time * 2.0 + Double(i)) * 3.0)
+                let y = topY - CGFloat(phase * 26.0)
+                let txt = Text(letters[i]).font(.system(size: 10 + phase * 5, weight: .bold, design: .rounded)).foregroundStyle(ink.opacity(sin(phase * .pi) * 0.85))
                 layer.draw(txt, at: CGPoint(x: x, y: y))
             }
         }
     }
 
-    private func drawErrorAlert(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        topY: CGFloat,
-        time: TimeInterval,
-        weight: Double
-    ) {
+    private func drawErrorBadge(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, ink: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
             let shake = CGFloat(sin(time * 24.0) * 2.0)
             let badge = CGRect(x: cx - 9 + shake, y: topY - 9, width: 18, height: 18)
-            layer.fill(Path(ellipseIn: badge), with: .color(Color(red: 0.98, green: 0.44, blue: 0.52)))
-            let bang = Text("!")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
+            layer.fill(Path(ellipseIn: badge), with: .color(Color(red: 0.92, green: 0.38, blue: 0.42)))
+            layer.stroke(Path(ellipseIn: badge), with: .color(ink), lineWidth: 1.4)
+            let bang = Text("!").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(.white)
             layer.draw(bang, at: CGPoint(x: cx + shake, y: topY))
         }
     }
 
-    private func drawListeningPulse(
-        in ctx: inout GraphicsContext,
-        cx: CGFloat,
-        cy: CGFloat,
-        time: TimeInterval,
-        weight: Double,
-        cyan: Color
-    ) {
+    private func drawListeningAlert(in ctx: inout GraphicsContext, cx: CGFloat, topY: CGFloat, time: TimeInterval, weight: Double, accent: Color) {
         ctx.drawLayer { layer in
             layer.opacity = weight
-            let phase = time.truncatingRemainder(dividingBy: 1.2) / 1.2
-            let r = 24.0 + phase * 24.0
-            let rect = CGRect(x: cx - r, y: cy - r * 0.6, width: r * 2, height: r * 1.2)
-            layer.stroke(Path(ellipseIn: rect), with: .color(cyan.opacity((1.0 - phase) * 0.55)), lineWidth: 1.6)
+            let bob = CGFloat(sin(time * 6.0) * 2.5)
+            let txt = Text("♪").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(accent)
+            layer.draw(txt, at: CGPoint(x: cx, y: topY + bob))
         }
     }
 }
@@ -1866,7 +1928,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupFloatingPanel() {
-        let panelSize = NSSize(width: 332, height: 286)
+        let panelSize = NSSize(width: 292, height: 268)
         let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         let initialOrigin = NSPoint(
             x: screenFrame.maxX - panelSize.width - 20,
@@ -1901,13 +1963,13 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem.button {
-            if let img = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "AgentPet Cyber Cat") {
+            if let img = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "AgentPet Desk Kitty") {
                 img.isTemplate = true
                 btn.image = img
             } else {
                 btn.title = "🐱"
             }
-            btn.toolTip = "AgentPet Cyber Cat"
+            btn.toolTip = "AgentPet 工位小猫"
         }
         statusItem.menu = buildContextMenu()
     }
@@ -1916,7 +1978,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        let header = NSMenuItem(title: "赛博小猫 · \(viewModel.effectiveMenuStatus)", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: "工位小猫 · \(viewModel.effectiveMenuStatus)", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
@@ -1929,7 +1991,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
         previewSolo.target = self
         menu.addItem(previewSolo)
 
-        let previewMulti = NSMenuItem(title: "多宠品字型编队演示 (Preview Multi-Pet)", action: #selector(previewMultiAction), keyEquivalent: "")
+        let previewMulti = NSMenuItem(title: "多宠同桌编队演示 (Preview Multi-Pet)", action: #selector(previewMultiAction), keyEquivalent: "")
         previewMulti.target = self
         menu.addItem(previewMulti)
 
@@ -1940,7 +2002,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
         bubbleItem.target = self
         menu.addItem(bubbleItem)
 
-        let badgeItem = NSMenuItem(title: "单宠时也显示身份徽章 (Always Show Badge)", action: #selector(toggleBadgeAction), keyEquivalent: "")
+        let badgeItem = NSMenuItem(title: "单宠时也显示工位名牌 (Always Show Badge)", action: #selector(toggleBadgeAction), keyEquivalent: "")
         badgeItem.state = viewModel.alwaysShowBadge ? .on : .off
         badgeItem.target = self
         menu.addItem(badgeItem)

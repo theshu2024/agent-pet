@@ -8,7 +8,7 @@ export const DEFAULT_HUB_HOST = '127.0.0.1';
 export const DEFAULT_HUB_PORT = 47291;
 
 /**
- * Known Agent visual identity profiles (short badge + brand accent color).
+ * Known Agent visual identity profiles (short badge + warm ribbon/brand accent).
  * @type {Record<string, { id: string, label: string, badge: string, colorHex: string }>}
  */
 export const AGENT_PROFILES = {
@@ -16,7 +16,7 @@ export const AGENT_PROFILES = {
     id: 'deepseek-harness',
     label: 'DeepSeek Harness',
     badge: 'DS',
-    colorHex: '#38BDF8',
+    colorHex: '#3B82F6',
   },
   workbuddy: {
     id: 'workbuddy',
@@ -56,7 +56,7 @@ export const AGENT_PROFILES = {
   },
 };
 
-const FALLBACK_COLORS = ['#38BDF8', '#A855F7', '#10B981', '#F59E0B', '#EC4899', '#14B8A6'];
+const FALLBACK_COLORS = ['#F59E0B', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
 
 /**
  * Normalize an arbitrary source name into a canonical Agent profile.
@@ -93,16 +93,15 @@ export function resolveAgentProfile(source, overrides = {}) {
 }
 
 /**
- * Compute cohesive same-anchor multi-pet formation layout.
- * - 1 pet:  full size centered
- * - 2 pets: side-by-side duo
- * - 3 pets: 品字型 (1 top center + 2 bottom)
- * - 4 pets: 田字型 (2x2 grid)
- * - 5 pets: 2 top + 3 bottom pyramid
- * - 6 pets: 2x3 tidy grid
+ * Compute cohesive, tightly grouped same-anchor multi-pet formation layout.
+ * Pets share a unified studio mat so they read as ONE cohesive scene, never scattered.
  *
- * Coordinates (x, y) are offsets in logical points from the huddle center;
- * `scale` is the uniform pet scale multiplier so all pets fit cleanly in one spot.
+ * - 1 pet:  full size centered (1.0x)
+ * - 2 pets: tightly side-by-side desks (0.72x)
+ * - 3 pets: compact 品字型 pyramid (0.60x: 1 top center + 2 tucked snugly below)
+ * - 4 pets: compact 田字型 2x2 studio (0.54x)
+ * - 5 pets: compact 2-top + 3-bottom studio (0.48x)
+ * - 6 pets: compact 2x3 studio grid (0.45x)
  *
  * @param {number} count
  * @returns {{ scale: number, slots: Array<{ x: number, y: number }> }}
@@ -114,60 +113,61 @@ export function computeFormation(count) {
     case 1:
       return {
         scale: 1.0,
-        slots: [{ x: 0, y: 0 }],
+        slots: [{ x: 0, y: 4 }],
       };
     case 2:
+      // Tightly side-by-side desks forming one cohesive dual-workstation
       return {
         scale: 0.72,
         slots: [
-          { x: -64, y: 8 },
-          { x: 64, y: 8 },
+          { x: -49, y: 12 },
+          { x: 49, y: 12 },
         ],
       };
     case 3:
-      // 品字型: 1 on top center, 2 evenly spaced below
+      // Compact 品字型: 1 centered above, 2 tucked right below as one unified triangle
       return {
         scale: 0.60,
         slots: [
-          { x: 0, y: -56 },
-          { x: -62, y: 42 },
-          { x: 62, y: 42 },
+          { x: 0, y: -40 },
+          { x: -48, y: 34 },
+          { x: 48, y: 34 },
         ],
       };
     case 4:
-      // 田字型: 2x2 grid
+      // Compact 田字型 2x2 studio
       return {
-        scale: 0.55,
+        scale: 0.54,
         slots: [
-          { x: -58, y: -52 },
-          { x: 58, y: -52 },
-          { x: -58, y: 44 },
-          { x: 58, y: 44 },
+          { x: -46, y: -38 },
+          { x: 46, y: -38 },
+          { x: -46, y: 36 },
+          { x: 46, y: 36 },
         ],
       };
     case 5:
-      // 上2下3 编队
+      // Compact 上2下3 studio
       return {
         scale: 0.48,
         slots: [
-          { x: -48, y: -50 },
-          { x: 48, y: -50 },
-          { x: -78, y: 42 },
-          { x: 0, y: 42 },
-          { x: 78, y: 42 },
+          { x: -38, y: -38 },
+          { x: 38, y: -38 },
+          { x: -64, y: 36 },
+          { x: 0, y: 36 },
+          { x: 64, y: 36 },
         ],
       };
     default:
-      // 6只: 2x3 网格
+      // Compact 2x3 studio
       return {
-        scale: 0.46,
+        scale: 0.45,
         slots: [
-          { x: -78, y: -50 },
-          { x: 0, y: -50 },
-          { x: 78, y: -50 },
-          { x: -78, y: 42 },
-          { x: 0, y: 42 },
-          { x: 78, y: 42 },
+          { x: -64, y: -38 },
+          { x: 0, y: -38 },
+          { x: 64, y: -38 },
+          { x: -64, y: 36 },
+          { x: 0, y: 36 },
+          { x: 64, y: 36 },
         ],
       };
   }
