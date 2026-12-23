@@ -42,6 +42,8 @@
     "hub": "npm run build:ts && node ./dist/bin/agent-pet.js hub",
     "stream": "npm run build:ts && node ./dist/bin/agent-pet.js stream",
     "setup": "npm run build:ts && node ./dist/bin/agent-pet.js setup",
+    "connect": "npm run build:ts && node ./dist/bin/agent-pet.js connect",
+    "disconnect": "npm run build:ts && node ./dist/bin/agent-pet.js disconnect",
     "demo": "npm run build:ts && node ./dist/bin/agent-pet.js demo",
     "demo:multi": "npm run build:ts && node ./dist/bin/agent-pet.js demo-multi",
     "watch": "npm run build:ts && node ./dist/bin/agent-pet.js watch",

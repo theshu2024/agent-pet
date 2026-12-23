@@ -71,6 +71,14 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
       translateHookToSignal('workbuddy', { hook_event_name: 'Notification', notification_type: 'permission_prompt' })?.event,
       'approval_requested',
     );
+    assert.equal(
+      translateHookToSignal('workbuddy', { hook_event_name: 'Notification', notification_type: 'idle_prompt' })?.event,
+      'idle',
+    );
+    assert.equal(
+      translateHookToSignal('workbuddy', { hook_event_name: 'Notification', message: '需要您的授权确认' })?.event,
+      'approval_requested',
+    );
     assert.deepEqual(
       translateHookToSignal('cursor', { hook_event_name: 'beforeShellExecution' }),
       { agentId: 'cursor', source: 'cursor', event: 'tool_start', toolName: 'bash' },
@@ -298,9 +306,17 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
       assert.equal(existsSync(`${settingsPath}.agent-pet.bak`), true);
       assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'workbuddy')?.connected, true);
 
+      const installed = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
+        hooks: Record<string, unknown[]>;
+      };
+      assert.ok(installed.hooks.PermissionRequest?.length);
+      assert.ok(installed.hooks.PostToolUseFailure?.length);
+      assert.ok(installed.hooks.SubagentStart?.length);
+      assert.ok(installed.hooks.SubagentStop?.length);
+
       const res = uninstallProviderHooks('workbuddy', { home: fakeHome });
       assert.equal(res.ok, true);
-      assert.ok((res.removed ?? 0) >= 7);
+      assert.ok((res.removed ?? 0) >= 11);
       const after = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
         hooks: { Stop: Array<{ hooks: Array<{ command: string }> }> };
       };

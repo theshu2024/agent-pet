@@ -48,10 +48,12 @@ export function buildHookCommand(
   source: string,
   eventHint?: string,
   cliPath: string = DEFAULT_CLI_PATH,
+  nodePath: string = process.execPath,
 ): string {
+  const quotedNode = JSON.stringify(nodePath);
   const quotedCli = JSON.stringify(cliPath);
   const eventFlag = eventHint ? ` --event ${eventHint}` : '';
-  return `node ${quotedCli} emit --source ${source}${eventFlag}`;
+  return `${quotedNode} ${quotedCli} emit --source ${source}${eventFlag}`;
 }
 
 export function getProviderDescriptors(home: string = homedir()): ProviderDescriptor[] {
@@ -69,7 +71,19 @@ export function getProviderDescriptors(home: string = homedir()): ProviderDescri
       detectPaths: [join(home, '.workbuddy')],
       configPath: join(home, '.workbuddy', 'settings.json'),
       mode: 'claude-style-hooks',
-      events: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'],
+      events: [
+        'SessionStart',
+        'UserPromptSubmit',
+        'PreToolUse',
+        'PermissionRequest',
+        'PostToolUse',
+        'PostToolUseFailure',
+        'SubagentStart',
+        'SubagentStop',
+        'Notification',
+        'Stop',
+        'SessionEnd',
+      ],
     },
     {
       id: 'codex',

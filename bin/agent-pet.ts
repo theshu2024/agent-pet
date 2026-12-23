@@ -1,5 +1,10 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { closeSync, openSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import {
   AgentStateClient,
   AgentStateHubServer,
@@ -9,8 +14,10 @@ import {
   detectInstalledProviders,
   installProviderHooks,
   postSignal,
+  probeHub,
   translateHookToSignal,
   uninstallProviderHooks,
+  type RawAgentSignal,
 } from '../packages/agent-state/src/index.js';
 import {
   DesktopPetBridge,
@@ -75,11 +82,30 @@ async function runHub(): Promise<void> {
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
   const headless = args.includes('--headless');
+  const primaryAgent = getFlag('--primary');
+  const noDefaultAgent = args.includes('--no-default-agent');
 
   const registry = new AgentStateRegistry();
-  registry.ensureAgent('deepseek-harness', { sticky: true });
+  if (primaryAgent) {
+    registry.ensureAgent(primaryAgent, { sticky: true });
+  } else if (!noDefaultAgent) {
+    registry.ensureAgent('deepseek-harness', { sticky: true });
+  }
 
-  const consumer = headless
+  let server: AgentStateHubServer | null = null;
+  let consumer: PetConsumer | null = null;
+  let shuttingDown = false;
+
+  const cleanup = async (): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    await server?.stop();
+    consumer?.dispose();
+    registry.dispose();
+    process.exit(0);
+  };
+
+  consumer = headless
     ? null
     : new PetConsumer({
         showBubble: true,
@@ -87,10 +113,12 @@ async function runHub(): Promise<void> {
         alwaysOnTop: true,
         scale: 1.0,
         logger: console,
-        onExit: () => process.exit(0),
+        onExit: () => {
+          void cleanup();
+        },
       }).attachRegistry(registry);
 
-  const server = new AgentStateHubServer(registry, {
+  server = new AgentStateHubServer(registry, {
     host,
     port,
     onCommand: (cmd) => {
@@ -114,12 +142,6 @@ async function runHub(): Promise<void> {
   console.log(`[agent-pet]   GET  /v1/stream    — subscribe to canonical AgentSnapshot SSE stream`);
   console.log(`[agent-pet]   GET  /v1/snapshot  — fetch current snapshot JSON`);
 
-  const cleanup = async (): Promise<void> => {
-    await server.stop();
-    consumer?.dispose();
-    registry.dispose();
-    process.exit(0);
-  };
   process.on('SIGINT', () => void cleanup());
   process.on('SIGTERM', () => void cleanup());
 }
@@ -146,11 +168,121 @@ function runStream(): void {
   process.on('SIGTERM', cleanup);
 }
 
+const AUTOSTART_EVENTS = new Set([
+  'turn_start',
+  'listening',
+  'thinking',
+  'tool_start',
+  'approval_requested',
+  'approval_resolved',
+  'responding',
+]);
+
+function shouldAutoStartHub(signal: RawAgentSignal, eventHint?: string): boolean {
+  const kind = String(signal.event ?? signal.type ?? '').toLowerCase();
+  if (AUTOSTART_EVENTS.has(kind)) return true;
+  if (kind === 'idle') {
+    const hint = String(eventHint ?? '').toLowerCase();
+    return hint === 'sessionstart' || hint === 'session_start';
+  }
+  return false;
+}
+
+function tryAcquireSpawnLock(lockPath: string, staleMs = 6000): boolean {
+  try {
+    const fd = openSync(lockPath, 'wx');
+    writeFileSync(fd, String(process.pid));
+    closeSync(fd);
+    return true;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') return false;
+    try {
+      const ageMs = Date.now() - statSync(lockPath).mtimeMs;
+      if (ageMs > staleMs) {
+        unlinkSync(lockPath);
+        const fd = openSync(lockPath, 'wx');
+        writeFileSync(fd, String(process.pid));
+        closeSync(fd);
+        return true;
+      }
+    } catch {
+      // Another concurrent emit acquired the lock
+    }
+    return false;
+  }
+}
+
+async function ensureHubAndPost(
+  signal: RawAgentSignal,
+  options: { host: string; port: number; source: string; eventHint?: string; autoStart: boolean },
+): Promise<boolean> {
+  const delivered = await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 120 });
+  if (delivered) return true;
+  if (!options.autoStart || !shouldAutoStartHub(signal, options.eventHint)) return false;
+
+  const lockPath = join(tmpdir(), `agent-pet-hub-spawn-${options.port}.lock`);
+  const acquired = tryAcquireSpawnLock(lockPath);
+
+  if (acquired) {
+    try {
+      const cliEntryPath = fileURLToPath(import.meta.url);
+      const hubArgs = [
+        cliEntryPath,
+        'hub',
+        '--host',
+        options.host,
+        '--port',
+        String(options.port),
+        '--primary',
+        options.source,
+      ];
+      if (args.includes('--headless')) {
+        hubArgs.push('--headless');
+      }
+      const child = spawn(process.execPath, hubArgs, {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      child.unref();
+    } catch {
+      try {
+        unlinkSync(lockPath);
+      } catch {
+        // ignore
+      }
+      return false;
+    }
+  }
+
+  try {
+    const deadline = Date.now() + 2500;
+    while (Date.now() < deadline) {
+      await sleep(80);
+      const probe = await probeHub({ host: options.host, port: options.port, timeoutMs: 150 });
+      if (probe.running) {
+        return await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 250 });
+      }
+    }
+    return false;
+  } finally {
+    if (acquired) {
+      try {
+        unlinkSync(lockPath);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
 async function runEmit(): Promise<void> {
   const source = getFlag('--source') || 'custom';
   const eventHint = getFlag('--event');
   const toolHint = getFlag('--tool');
+  const host = getFlag('--host') || DEFAULT_HUB_HOST;
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
+  const autoStart = !args.includes('--no-autostart') && process.env.AGENT_PET_NO_AUTOSTART !== '1';
 
   let rawStdin = '';
   if (!process.stdin.isTTY) {
@@ -183,7 +315,7 @@ async function runEmit(): Promise<void> {
 
   const signal = translateHookToSignal(source, parsed, { eventHint, toolHint });
   if (signal) {
-    await postSignal(signal, { port, timeoutMs: 120 });
+    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart });
   }
 }
 

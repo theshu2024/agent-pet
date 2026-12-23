@@ -74,12 +74,16 @@ export function translateHookToSignal(
 
   if (lower === 'notification') {
     const notifType = String(
-      data.notification_type ?? data.notificationType ?? data.title ?? '',
+      data.notification_type ?? data.notificationType ?? '',
     ).toLowerCase();
-    if (/(permission|approval|confirm|idle_prompt|waiting|input|question|授权|确认)/.test(notifType) || !notifType) {
+    const notifText = `${notifType} ${String(data.title ?? '')} ${String(data.message ?? '')}`.toLowerCase();
+    if (/idle_prompt/.test(notifText)) {
+      return { ...base, event: 'idle' };
+    }
+    if (/(permission|approval|confirm|elicitation|question|waiting_for_input|授权|确认)/.test(notifText)) {
       return { ...base, event: 'approval_requested' };
     }
-    return { ...base, event: 'listening' };
+    return { ...base, event: 'idle' };
   }
 
   if (lower === 'approval_resolved' || lower === 'approval_decided') {

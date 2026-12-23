@@ -68,14 +68,14 @@ curl -X POST http://127.0.0.1:47291/v1/signals \
 ## 🔌 零阻力多 Agent CLI
 
 ```bash
-npm run setup                     # 扫描 macOS / Windows 上已安装的本地 Agent
-npx agent-pet connect workbuddy   # 一键注入 Hook（自动生成 .bak 备份）
-npx agent-pet connect codex
-npx agent-pet connect claude-code
-npx agent-pet connect cursor
-npm run hub                       # 脱离 DSH 独立运行 Hub + 工位小猫
-npm run demo                      # 单宠全动作演示
-npm run demo:multi                # 多宠同桌编队演示（1->2->3品字型->4田字型）
+npm run setup                       # 扫描 macOS / Windows 上已安装的本地 Agent
+npm run connect -- workbuddy        # 一键注入 Hook（自动生成 .bak 备份，触发事件自动拉起小猫）
+npm run connect -- codex
+npm run connect -- claude-code
+npm run connect -- cursor
+npm run hub                         # 可选：手动独立运行 Hub + 工位小猫
+npm run demo                        # 单宠全动作演示
+npm run demo:multi                  # 多宠同桌编队演示（1->2->3品字型->4田字型）
 ```
 
 ---
