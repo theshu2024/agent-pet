@@ -258,11 +258,20 @@ public sealed class CyberCatCanvas : FrameworkElement
         if (rig.PropWeight[PropKind.Zzz] > 0.02)
             DrawGlyph(dc, headCenter.X + 30, headCenter.Y - 20, "Zzz", Ink, rig.PropWeight[PropKind.Zzz], dpi);
 
-        // 11. Top Action Caption Pill
+        // 11. Top Action Speech Bubble (unified pill + smooth tail)
         var caption = isPetted ? "呼噜呼噜~ ♥" : pet.Caption;
         if (ShowBubble && !string.IsNullOrEmpty(caption))
         {
-            DrawPill(dc, 0, headCenter.Y - 46, caption, isPetted ? Color.FromRgb(242, 115, 166) : accent, 11.0, dpi);
+            var isAttention = !isPetted && pet.Action == PetAction.WaitingApproval;
+            DrawSpeechBubble(
+                dc,
+                0,
+                headCenter.Y - 49,
+                caption,
+                isPetted ? Color.FromRgb(242, 115, 166) : accent,
+                11.0,
+                isAttention ? 1.8 : 1.3,
+                dpi);
         }
     }
 
@@ -337,6 +346,78 @@ public sealed class CyberCatCanvas : FrameworkElement
         var w = ft.Width + 18;
         var h = ft.Height + 6;
         dc.DrawRoundedRectangle(new SolidColorBrush(PillBg), new Pen(new SolidColorBrush(border), 1.3), new Rect(cx - w * 0.5, cy - h * 0.5, w, h), h * 0.5, h * 0.5);
+        dc.DrawText(ft, new Point(cx - ft.Width * 0.5, cy - ft.Height * 0.5));
+    }
+
+    private static void DrawSpeechBubble(DrawingContext dc, double cx, double cy, string text, Color border, double fontSize, double strokeWidth, double dpi)
+    {
+        var ft = new FormattedText(
+            text,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+            fontSize,
+            Brushes.White,
+            dpi);
+        var w = ft.Width + 22;
+        var bodyH = ft.Height + 10;
+        var r = Math.Min(bodyH * 0.5, w * 0.5);
+        var left = cx - w * 0.5;
+        var right = cx + w * 0.5;
+        var top = cy - bodyH * 0.5;
+        var bodyBottom = cy + bodyH * 0.5;
+
+        const double tailW = 16.0;
+        const double tailH = 6.0;
+        var maxHalfW = Math.Max(0.0, (w - 2.0 * r) * 0.46);
+        var hw = Math.Min(tailW * 0.5, maxHalfW);
+
+        var segments = new PathSegmentCollection
+        {
+            new LineSegment(new Point(right - r, top), true),
+            new ArcSegment(new Point(right, top + r), new Size(r, r), 0, false, SweepDirection.Clockwise, true),
+        };
+        if (bodyBottom - r > top + r)
+        {
+            segments.Add(new LineSegment(new Point(right, bodyBottom - r), true));
+        }
+        segments.Add(new ArcSegment(new Point(right - r, bodyBottom), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+
+        if (hw > 1.0)
+        {
+            var tipY = bodyBottom + tailH;
+            segments.Add(new LineSegment(new Point(cx + hw, bodyBottom), true));
+            segments.Add(new BezierSegment(
+                new Point(cx + hw * 0.48, bodyBottom),
+                new Point(cx + hw * 0.14, tipY),
+                new Point(cx, tipY),
+                true));
+            segments.Add(new BezierSegment(
+                new Point(cx - hw * 0.14, tipY),
+                new Point(cx - hw * 0.48, bodyBottom),
+                new Point(cx - hw, bodyBottom),
+                true));
+        }
+
+        segments.Add(new LineSegment(new Point(left + r, bodyBottom), true));
+        segments.Add(new ArcSegment(new Point(left, bodyBottom - r), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+        if (bodyBottom - r > top + r)
+        {
+            segments.Add(new LineSegment(new Point(left, top + r), true));
+        }
+        segments.Add(new ArcSegment(new Point(left + r, top), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+
+        var geo = new PathGeometry(new[]
+        {
+            new PathFigure(new Point(left + r, top), segments, true)
+        });
+        var pen = new Pen(new SolidColorBrush(border), strokeWidth)
+        {
+            LineJoin = PenLineJoin.Round,
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+        };
+        dc.DrawGeometry(new SolidColorBrush(PillBg), pen, geo);
         dc.DrawText(ft, new Point(cx - ft.Width * 0.5, cy - ft.Height * 0.5));
     }
 }

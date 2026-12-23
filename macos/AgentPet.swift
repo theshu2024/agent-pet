@@ -1002,48 +1002,117 @@ struct ActionPillView: View {
     let accent: Color
     let isAttention: Bool
 
+    private let tailWidth: CGFloat = 16
+    private let tailHeight: CGFloat = 6
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(accent)
+        let bubbleShape = SpeechBubbleShape(tailWidth: tailWidth, tailHeight: tailHeight)
 
-                Text(caption)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color(red: 1.0, green: 0.98, blue: 0.95))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.93))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .stroke(accent.opacity(isAttention ? 0.96 : 0.80), lineWidth: isAttention ? 1.8 : 1.3)
-            )
-            .shadow(color: accent.opacity(isAttention ? 0.42 : 0.20), radius: isAttention ? 9 : 5, x: 0, y: 2)
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(accent)
 
-            BubblePointer()
-                .fill(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.93))
-                .overlay(
-                    BubblePointer()
-                        .stroke(accent.opacity(0.80), lineWidth: 1.0)
-                )
-                .frame(width: 10, height: 5)
-                .offset(y: -1)
+            Text(caption)
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color(red: 1.0, green: 0.98, blue: 0.95))
+                .lineLimit(1)
         }
+        .padding(.horizontal, 11)
+        .padding(.top, 5)
+        .padding(.bottom, 5 + tailHeight)
+        .background(
+            bubbleShape
+                .fill(Color(red: 0.21, green: 0.15, blue: 0.12).opacity(0.94))
+                .shadow(
+                    color: accent.opacity(isAttention ? 0.42 : 0.22),
+                    radius: isAttention ? 8 : 4.5,
+                    x: 0,
+                    y: 2
+                )
+        )
+        .overlay(
+            bubbleShape
+                .stroke(
+                    accent.opacity(isAttention ? 0.96 : 0.82),
+                    style: StrokeStyle(
+                        lineWidth: isAttention ? 1.8 : 1.3,
+                        lineCap: .round,
+                        lineJoin: .round
+                    )
+                )
+        )
     }
 }
 
-struct BubblePointer: Shape {
+/// Single continuous speech bubble path (pill body + smoothly filleted pointer tail)
+/// so fill, stroke, and shadow render seamlessly without any internal seam.
+struct SpeechBubbleShape: Shape {
+    var tailWidth: CGFloat = 16
+    var tailHeight: CGFloat = 6
+
     func path(in rect: CGRect) -> Path {
+        let th = min(tailHeight, rect.height * 0.4)
+        let bodyBottom = rect.maxY - th
+        let bodyHeight = max(0, bodyBottom - rect.minY)
+        let r = min(bodyHeight * 0.5, rect.width * 0.5)
+        let midX = rect.midX
+        let maxHalfW = max(0, (rect.width - 2 * r) * 0.46)
+        let hw = min(tailWidth * 0.5, maxHalfW)
+
         var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addArc(
+            center: CGPoint(x: rect.maxX - r, y: rect.minY + r),
+            radius: r,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(0),
+            clockwise: false
+        )
+        if bodyBottom - r > rect.minY + r {
+            p.addLine(to: CGPoint(x: rect.maxX, y: bodyBottom - r))
+        }
+        p.addArc(
+            center: CGPoint(x: rect.maxX - r, y: bodyBottom - r),
+            radius: r,
+            startAngle: .degrees(0),
+            endAngle: .degrees(90),
+            clockwise: false
+        )
+
+        if hw > 1.0 && th > 0.5 {
+            p.addLine(to: CGPoint(x: midX + hw, y: bodyBottom))
+            p.addCurve(
+                to: CGPoint(x: midX, y: rect.maxY),
+                control1: CGPoint(x: midX + hw * 0.48, y: bodyBottom),
+                control2: CGPoint(x: midX + hw * 0.14, y: rect.maxY)
+            )
+            p.addCurve(
+                to: CGPoint(x: midX - hw, y: bodyBottom),
+                control1: CGPoint(x: midX - hw * 0.14, y: rect.maxY),
+                control2: CGPoint(x: midX - hw * 0.48, y: bodyBottom)
+            )
+        }
+
+        p.addLine(to: CGPoint(x: rect.minX + r, y: bodyBottom))
+        p.addArc(
+            center: CGPoint(x: rect.minX + r, y: bodyBottom - r),
+            radius: r,
+            startAngle: .degrees(90),
+            endAngle: .degrees(180),
+            clockwise: false
+        )
+        if bodyBottom - r > rect.minY + r {
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        }
+        p.addArc(
+            center: CGPoint(x: rect.minX + r, y: rect.minY + r),
+            radius: r,
+            startAngle: .degrees(180),
+            endAngle: .degrees(270),
+            clockwise: false
+        )
         p.closeSubpath()
         return p
     }

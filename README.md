@@ -1,5 +1,7 @@
 # agent-pet 🐱💻
 
+English | [简体中文](./README.zh-CN.md)
+
 A high-performance, cross-platform (**macOS + Windows**) **Monorepo** separating:
 1. **`@agent-pet/agent-state`** (`packages/agent-state`) — A **UI-agnostic universal local AI Agent state SDK & SSE Hub** that normalizes hooks/events from DeepSeek Harness, WorkBuddy, Codex, 豆包工作, Claude Code, and Cursor into 9 clean canonical phases (`idle`, `listening`, `thinking`, `working`, `waiting_user`, `responding`, `completed`, `error`, `offline`) + granular activities.
 2. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — A **Cozy Desk Kitten** desktop companion built purely on top of `@agent-pet/agent-state`, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`**!

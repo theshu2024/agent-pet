@@ -1,0 +1,94 @@
+# agent-pet 🐱💻
+
+[English](./README.md) | 简体中文
+
+一个高性能、跨平台（**macOS + Windows**）的 **Monorepo** 项目，将状态协议与桌面宠物渲染彻底解耦：
+1. **`@agent-pet/agent-state`**（`packages/agent-state`）—— **UI 无关的通用本地 AI Agent 状态 SDK 与 SSE Hub**，将来自 DeepSeek Harness、WorkBuddy、Codex、豆包工作、Claude Code 和 Cursor 的钩子与事件统一归一化为 9 个标准阶段（`idle`、`listening`、`thinking`、`working`、`waiting_user`、`responding`、`completed`、`error`、`offline`）以及细粒度活动状态。
+2. **`@agent-pet/pet-consumer`**（`packages/pet-consumer`）—— 完全构建在 `@agent-pet/agent-state` 之上的**工位小猫**桌面伴侣，采用 **macOS Swift（`AppKit + SwiftUI`）** 与 **Windows `.NET 8 WPF`** 原生 60fps 渲染！
+
+---
+
+## 🏗️ Monorepo 架构
+
+```text
+[DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
+                             │  Providers (Cordis / Hooks / Webhook)
+                             ▼
+            packages/agent-state (@agent-pet/agent-state)
+              • 9 个标准阶段 + 细粒度活动（零 UI 耦合逻辑）
+              • 防抖防闪烁、授权审批高优抢占、隐私安全
+              • 本地 HTTP + 一对多 SSE Hub (http://127.0.0.1:47291/v1/stream)
+                    │                         │
+           (通过 SDK / SSE 订阅)       (通过 SDK / SSE 订阅)
+                    ▼                         ▼
+     packages/pet-consumer              任意其他消费者！
+   (工位小猫桌面端：macOS / Win)     (系统通知、菜单栏、CLI 状态流、硬件外设)
+```
+
+完整架构设计请参考 [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md)。
+
+---
+
+## ✨ 工位小猫亮点
+
+- **温馨插画风办公小猫**：毛茸茸的手绘风小猫坐在带软垫的木圆凳上，面前摆着橡木小桌、笔记本电脑、冒热气的陶瓷马克杯、多肉盆栽，以及嵌在桌面的 Agent 身份铭牌（`● DS`、`● WB`、`● CX`、`● 豆包`、`● CC`、`● CU`）。
+- **多宠同桌统一编队**：多个并发运行的 Agent 小猫会聚在同一块缝线工作室地毯上，自动平滑缩放成协调阵型（2 只并排、3 只**品字型**且处于 `waiting_user` 审批态的小猫自动置顶居中、4 只**田字型**、5–6 只工作室网格）。
+- **专属等待授权动作（`waiting_user`）**：每当任意 Agent 等待你确认或授权时，小猫会高举毛茸茸的双爪热情挥舞，露出星星眼，并伴随温暖的桌面波纹提醒。
+
+---
+
+## 🚀 快速开始（DeepSeek Harness）
+
+```bash
+# 安装到 DeepSeek Harness 桌面客户端（支持 GitHub 或本地路径）
+dsh plugin --profile desktop add github:theshu2024/agent-pet
+
+# 或使用本地路径进行开发调试
+dsh plugin --profile desktop add file:/path/to/agent-pet
+```
+
+### 与 DSH 并行实时体验非宠物消费者
+
+当 DeepSeek Harness 加载 `agent-pet` 运行时，可在任意终端订阅来自 `@agent-pet/agent-state` 的实时标准 SSE 状态流：
+
+```bash
+npm run stream
+```
+
+也可以手动模拟另一个 Agent 加入当前工位，与 DSH 小猫组成多宠工作室阵型：
+
+```bash
+curl -X POST http://127.0.0.1:47291/v1/signals \
+  -H 'Content-Type: application/json' \
+  -d '{"agentId":"codex","event":"tool_start","toolName":"edit_file"}'
+```
+
+---
+
+## 🔌 零阻力多 Agent CLI
+
+```bash
+npm run setup                     # 扫描 macOS / Windows 上已安装的本地 Agent
+npx agent-pet connect workbuddy   # 一键注入 Hook（自动生成 .bak 备份）
+npx agent-pet connect codex
+npx agent-pet connect claude-code
+npx agent-pet connect cursor
+npm run hub                       # 脱离 DSH 独立运行 Hub + 工位小猫
+npm run demo                      # 单宠全动作演示
+npm run demo:multi                # 多宠同桌编队演示（1->2->3品字型->4田字型）
+```
+
+---
+
+## 🧪 测试与原生构建
+
+```bash
+npm test          # 运行完整 Monorepo 单元测试套件
+npm run build     # 编译原生 macOS Swift 或 Windows WPF 可执行文件
+```
+
+GitHub Actions（[.github/workflows/build.yml](.github/workflows/build.yml)）会在 macOS 与 Windows 上自动运行 Node.js 测试并构建双端原生产物。
+
+## 📄 开源协议
+
+MIT
