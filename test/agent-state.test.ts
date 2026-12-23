@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   AgentStateMachine,
   AgentStateRegistry,
+  buildLaunchAgentPlist,
   classifyToolActivity,
   detectInstalledProviders,
   fromDshApprovalAsked,
@@ -13,6 +14,7 @@ import {
   fromDshAssistantStream,
   fromDshSessionEvent,
   installProviderHooks,
+  matchRunningAgentsFromProcessList,
   resolveProviderMeta,
   translateHookToSignal,
   uninstallProviderHooks,
@@ -325,5 +327,39 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  it('removes even sticky/last agent on client_exit and matches WorkBuddy/Cursor GUI processes cleanly', () => {
+    const registry = new AgentStateRegistry();
+    registry.ensureAgent('workbuddy', { sticky: true });
+    assert.equal(registry.getSnapshot().agents.length, 1);
+
+    registry.ingest({ agentId: 'workbuddy', event: 'client_exit' });
+    assert.equal(registry.getSnapshot().agents.length, 0);
+    registry.dispose();
+
+    const macPs = [
+      '63283 /Applications/WorkBuddy.app/Contents/MacOS/Electron',
+      '63301 /Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper (GPU).app/Contents/MacOS/WorkBuddy Helper (GPU) --type=gpu-process',
+      '63487 /Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio',
+      '63612 /Applications/WorkBuddy.app/Contents/Frameworks/Electron Framework.framework/Helpers/chrome_crashpad_handler',
+      '70100 /Applications/Cursor.app/Contents/MacOS/Cursor',
+    ].join('\n');
+    const matched = matchRunningAgentsFromProcessList(macPs, 'darwin', new Set(['workbuddy', 'cursor']));
+    assert.equal(matched.get('workbuddy'), '63283');
+    assert.equal(matched.get('cursor'), '70100');
+
+    const onlyHelpers = [
+      '63487 /Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio',
+      '63612 /Applications/WorkBuddy.app/Contents/Frameworks/Electron Framework.framework/Helpers/chrome_crashpad_handler',
+    ].join('\n');
+    assert.equal(matchRunningAgentsFromProcessList(onlyHelpers, 'darwin').size, 0);
+
+    const winTasklist = '"WorkBuddy.exe","1234","Console","1","100,000 K"\r\n"Other.exe","999","Console","1","10,000 K"';
+    assert.equal(matchRunningAgentsFromProcessList(winTasklist, 'win32').get('workbuddy'), '1234');
+
+    const plist = buildLaunchAgentPlist({ nodePath: '/usr/local/bin/node', cliPath: '/tmp/agent-pet.js' });
+    assert.ok(plist.includes('<string>com.agent-pet.daemon</string>'));
+    assert.ok(plist.includes('<string>daemon</string>'));
   });
 });

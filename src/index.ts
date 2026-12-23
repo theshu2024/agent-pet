@@ -194,7 +194,7 @@ export function apply(
 
   safeOn('dispose', () => {
     if (remoteHubMode) {
-      void postSignal({ agentId: 'deepseek-harness', event: 'disconnect' }, { host: hubHost, port: hubPort });
+      void postSignal({ agentId: 'deepseek-harness', event: 'client_exit' }, { host: hubHost, port: hubPort });
     }
     void hubServer?.stop();
     consumer.dispose();

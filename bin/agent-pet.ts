@@ -11,11 +11,16 @@ import {
   AgentStateRegistry,
   DEFAULT_HUB_HOST,
   DEFAULT_HUB_PORT,
+  WATCHED_GUI_APPS,
   detectInstalledProviders,
+  installCompanionDaemon,
   installProviderHooks,
+  isCompanionDaemonInstalled,
   postSignal,
   probeHub,
+  scanRunningGuiAgents,
   translateHookToSignal,
+  uninstallCompanionDaemon,
   uninstallProviderHooks,
   type RawAgentSignal,
 } from '../packages/agent-state/src/index.js';
@@ -40,6 +45,8 @@ agent-pet — Universal Agent State Hub (@agent-pet/agent-state) + Cozy Desk Kit
 
 Usage:
   agent-pet hub                 Start persistent Agent State Hub (HTTP + SSE /v1/stream) + Desk Kitty
+  agent-pet daemon [install|uninstall|status]
+                                Watch connected GUI Agents (WorkBuddy / Cursor): show pet on open, hide on quit
   agent-pet stream              Subscribe to live canonical AgentSnapshot SSE stream in your terminal
   agent-pet setup               Auto-detect installed Agents & show hook connection status
   agent-pet connect <agent>     One-click inject hooks (workbuddy | codex | claude-code | cursor)
@@ -84,6 +91,7 @@ async function runHub(): Promise<void> {
   const headless = args.includes('--headless');
   const primaryAgent = getFlag('--primary');
   const noDefaultAgent = args.includes('--no-default-agent');
+  const autoExit = args.includes('--auto-exit');
 
   const registry = new AgentStateRegistry();
   if (primaryAgent) {
@@ -104,6 +112,17 @@ async function runHub(): Promise<void> {
     registry.dispose();
     process.exit(0);
   };
+
+  if (autoExit) {
+    let sawAgent = registry.agents.size > 0;
+    registry.subscribe((snap) => {
+      if (snap.agents.length > 0) {
+        sawAgent = true;
+      } else if (sawAgent) {
+        void cleanup();
+      }
+    });
+  }
 
   consumer = headless
     ? null
@@ -214,7 +233,14 @@ function tryAcquireSpawnLock(lockPath: string, staleMs = 6000): boolean {
 
 async function ensureHubAndPost(
   signal: RawAgentSignal,
-  options: { host: string; port: number; source: string; eventHint?: string; autoStart: boolean },
+  options: {
+    host: string;
+    port: number;
+    source: string;
+    eventHint?: string;
+    autoStart: boolean;
+    autoExit?: boolean;
+  },
 ): Promise<boolean> {
   const delivered = await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 120 });
   if (delivered) return true;
@@ -236,6 +262,9 @@ async function ensureHubAndPost(
         '--primary',
         options.source,
       ];
+      if (options.autoExit) {
+        hubArgs.push('--auto-exit');
+      }
       if (args.includes('--headless')) {
         hubArgs.push('--headless');
       }
@@ -315,8 +344,114 @@ async function runEmit(): Promise<void> {
 
   const signal = translateHookToSignal(source, parsed, { eventHint, toolHint });
   if (signal) {
-    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart });
+    const autoExit = WATCHED_GUI_APPS.some((a) => a.agentId === source);
+    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart, autoExit });
   }
+}
+
+async function runDaemon(): Promise<void> {
+  const sub = args[1];
+  if (sub === 'install') {
+    const res = installCompanionDaemon();
+    if (!res.ok) {
+      console.error(`[agent-pet] Failed to install companion daemon: ${res.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`[agent-pet] Companion daemon installed & started (${res.plistPath})`);
+    console.log('[agent-pet] Pet will now appear automatically when WorkBuddy/Cursor opens and hide when it quits.');
+    return;
+  }
+
+  if (sub === 'uninstall') {
+    const res = uninstallCompanionDaemon();
+    if (!res.ok) {
+      console.error(`[agent-pet] Failed to uninstall companion daemon: ${res.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`[agent-pet] Companion daemon uninstalled${res.plistPath ? ` (${res.plistPath})` : ''}.`);
+    return;
+  }
+
+  if (sub === 'status') {
+    const installed = isCompanionDaemonInstalled();
+    console.log(`[agent-pet] Companion LaunchAgent: ${installed ? 'INSTALLED' : 'not installed'}`);
+    return;
+  }
+
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
+  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const intervalMs = Math.max(500, Number(getFlag('--interval') || 1500));
+  const explicitWatch = getFlag('--watch')
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const trackedPids = new Map<string, string>();
+  let polling = false;
+  let stopped = false;
+
+  const resolveWatchedIds = (): Set<string> => {
+    if (explicitWatch && explicitWatch.length > 0) {
+      return new Set(explicitWatch);
+    }
+    const connected = detectInstalledProviders()
+      .filter((p) => p.connected && WATCHED_GUI_APPS.some((w) => w.agentId === p.id))
+      .map((p) => p.id);
+    return new Set(connected);
+  };
+
+  const pollOnce = async (): Promise<void> => {
+    if (polling || stopped) return;
+    polling = true;
+    try {
+      const watchedIds = resolveWatchedIds();
+      const running = watchedIds.size > 0 ? await scanRunningGuiAgents(watchedIds) : new Map<string, string>();
+
+      for (const [agentId, pid] of running.entries()) {
+        if (trackedPids.get(agentId) !== pid) {
+          trackedPids.set(agentId, pid);
+          console.log(`[agent-pet daemon] Detected ${agentId} launch (pid=${pid}) -> waking Desk Kitty`);
+          await ensureHubAndPost(
+            { agentId, source: agentId, event: 'idle' },
+            {
+              host,
+              port,
+              source: agentId,
+              eventHint: 'SessionStart',
+              autoStart: true,
+              autoExit: true,
+            },
+          );
+        }
+      }
+
+      for (const agentId of Array.from(trackedPids.keys())) {
+        if (!running.has(agentId)) {
+          trackedPids.delete(agentId);
+          console.log(`[agent-pet daemon] Detected ${agentId} exit -> dismissing pet`);
+          await postSignal({ agentId, source: agentId, event: 'client_exit' }, { host, port, timeoutMs: 250 });
+        }
+      }
+    } finally {
+      polling = false;
+    }
+  };
+
+  console.log(`[agent-pet daemon] Watching connected GUI Agents every ${intervalMs}ms (Hub ${host}:${port})...`);
+  await pollOnce();
+  const timer = setInterval(() => {
+    void pollOnce();
+  }, intervalMs);
+
+  const shutdown = (): void => {
+    stopped = true;
+    clearInterval(timer);
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
 function runSetup(): void {
@@ -327,12 +462,17 @@ function runSetup(): void {
     const connMark = p.connected ? 'CONNECTED' : p.mode === 'cordis-plugin' ? 'plugin' : 'not connected';
     console.log(`  - ${p.id.padEnd(18)} [${installedMark.padEnd(9)}] (${connMark}) — ${p.label}`);
   }
-  console.log('\nOne-click connect commands:');
-  console.log('  npx agent-pet connect workbuddy');
-  console.log('  npx agent-pet connect codex');
-  console.log('  npx agent-pet connect claude-code');
-  console.log('  npx agent-pet connect cursor');
-  console.log('  dsh plugin --profile desktop add github:theshu2024/agent-pet\n');
+  console.log('\nOne-click connect commands (local repo):');
+  console.log('  npm run connect -- workbuddy');
+  console.log('  npm run connect -- codex');
+  console.log('  npm run connect -- claude-code');
+  console.log('  npm run connect -- cursor');
+  console.log('  dsh plugin --profile desktop add github:theshu2024/agent-pet');
+  if (process.platform === 'darwin') {
+    console.log(`\nCompanion daemon (auto-show on open / hide on quit): ${isCompanionDaemonInstalled() ? 'INSTALLED' : 'not installed (run: npm run daemon:install)'}\n`);
+  } else {
+    console.log('');
+  }
 }
 
 function runConnect(disconnect = false): void {
@@ -350,6 +490,13 @@ function runConnect(disconnect = false): void {
       return;
     }
     console.log(`[agent-pet] Removed ${res.removed ?? 0} hook entries from ${res.configPath}`);
+    const stillWatchingGui = detectInstalledProviders().some(
+      (p) => p.connected && WATCHED_GUI_APPS.some((w) => w.agentId === p.id),
+    );
+    if (!stillWatchingGui && isCompanionDaemonInstalled()) {
+      uninstallCompanionDaemon();
+      console.log('[agent-pet] Uninstalled companion daemon (no connected GUI Agents remain).');
+    }
   } else {
     const res = installProviderHooks(target);
     if (!res.ok) {
@@ -358,6 +505,15 @@ function runConnect(disconnect = false): void {
       return;
     }
     console.log(`[agent-pet] Connected ${res.provider}! Updated ${res.configPath} (backup saved as .agent-pet.bak)`);
+    const isGuiApp = WATCHED_GUI_APPS.some((w) => w.agentId === target);
+    if (isGuiApp && process.platform === 'darwin' && !args.includes('--no-daemon')) {
+      const daemonRes = installCompanionDaemon();
+      if (daemonRes.ok) {
+        console.log('[agent-pet] Companion daemon installed & started (pet appears on app open, hides on quit).');
+      } else {
+        console.warn(`[agent-pet] Could not auto-install companion daemon: ${daemonRes.reason}`);
+      }
+    }
   }
 }
 
@@ -498,6 +654,9 @@ switch (command) {
     break;
   case 'hub':
     await runHub();
+    break;
+  case 'daemon':
+    await runDaemon();
     break;
   case 'stream':
     runStream();

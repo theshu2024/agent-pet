@@ -91,6 +91,13 @@ export class AgentStateRegistry {
   ingest(signal: RawAgentSignal): void {
     if (!signal || typeof signal !== 'object') return;
     const source = signal.agentId || signal.source || 'deepseek-harness';
+    const kind = String(signal.event || signal.type || '').toLowerCase();
+
+    if (kind === 'client_exit') {
+      this.removeAgent(source);
+      return;
+    }
+
     const entry = this.ensureAgent(source, {
       displayName: signal.displayName || signal.label,
       shortBadge: signal.shortBadge || signal.badge,
@@ -98,7 +105,6 @@ export class AgentStateRegistry {
     });
     entry.lastSignalAt = Date.now();
 
-    const kind = String(signal.event || signal.type || '').toLowerCase();
     if (
       (kind === 'session_end' || kind === 'disconnect' || kind === 'offline') &&
       !entry.sticky &&

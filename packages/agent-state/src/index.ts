@@ -46,3 +46,16 @@ export {
   type ProviderDescriptor,
   type DetectedProvider,
 } from './providers/setup.js';
+export {
+  LAUNCH_AGENT_LABEL,
+  WATCHED_GUI_APPS,
+  matchRunningAgentsFromProcessList,
+  scanRunningGuiAgents,
+  getLaunchAgentPath,
+  isCompanionDaemonInstalled,
+  buildLaunchAgentPlist,
+  installCompanionDaemon,
+  uninstallCompanionDaemon,
+  type WatchedAppRule,
+  type DaemonManageResult,
+} from './providers/daemon.js';
