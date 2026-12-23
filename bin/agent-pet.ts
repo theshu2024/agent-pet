@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-import { spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, openSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
@@ -11,19 +7,20 @@ import {
   AgentStateRegistry,
   DEFAULT_HUB_HOST,
   DEFAULT_HUB_PORT,
+  probeHub,
+} from '../packages/agent-state/src/index.js';
+import {
   WATCHED_GUI_APPS,
   detectInstalledProviders,
+  dispatchHookSignal,
   installCompanionDaemon,
   installProviderHooks,
   isCompanionDaemonInstalled,
-  postSignal,
-  probeHub,
-  scanRunningGuiAgents,
+  startMiddleLayerService,
   translateHookToSignal,
   uninstallCompanionDaemon,
   uninstallProviderHooks,
-  type RawAgentSignal,
-} from '../packages/agent-state/src/index.js';
+} from '../packages/agent-adapters/src/index.js';
 import {
   DesktopPetBridge,
   PetConsumer,
@@ -32,6 +29,7 @@ import {
 
 const args = process.argv.slice(2);
 const command = args[0] ?? 'help';
+const CLI_ENTRY_PATH = fileURLToPath(import.meta.url);
 
 function getFlag(name: string): string | undefined {
   const idx = args.indexOf(name);
@@ -41,7 +39,10 @@ function getFlag(name: string): string | undefined {
 
 function printHelp(): void {
   console.log(`
-agent-pet — Universal Agent State Hub (@agent-pet/agent-state) + Cozy Desk Kitten (@agent-pet/pet-consumer)
+agent-pet — 3-Layer Monorepo:
+  1. @agent-pet/agent-state    (Canonical state engine + Hub/SSE)
+  2. @agent-pet/agent-adapters (DSH plugin, WorkBuddy/Codex/Claude/Cursor hooks, GUI watcher & Service)
+  3. @agent-pet/pet-consumer   (Cozy Desk Kitten floating presenter: macOS Swift + Windows WPF)
 
 Usage:
   agent-pet service [install|uninstall|status]
@@ -52,7 +53,7 @@ Usage:
   agent-pet setup               Auto-detect installed Agents & show hook connection status
   agent-pet connect <agent>     One-click inject hooks (workbuddy | codex | claude-code | cursor)
   agent-pet disconnect <agent>  Cleanly remove managed hooks without touching user hooks
-  agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Hub (<20ms)
+  agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Hub
   agent-pet build               Compile native macOS (Swift) or Windows (WPF) desktop pet binary
   agent-pet demo                Replay single-pet full action showcase (incl. waiting_approval)
   agent-pet demo-multi          Replay multi-pet same-anchor studio formation (1 -> 2 -> 3品字型 -> 4田字型)
@@ -188,111 +189,6 @@ function runStream(): void {
   process.on('SIGTERM', cleanup);
 }
 
-const AUTOSTART_EVENTS = new Set([
-  'turn_start',
-  'listening',
-  'thinking',
-  'tool_start',
-  'approval_requested',
-  'approval_resolved',
-  'responding',
-]);
-
-function shouldAutoStartHub(signal: RawAgentSignal, eventHint?: string): boolean {
-  const kind = String(signal.event ?? signal.type ?? '').toLowerCase();
-  if (AUTOSTART_EVENTS.has(kind)) return true;
-  if (kind === 'idle') {
-    const hint = String(eventHint ?? '').toLowerCase();
-    return hint === 'sessionstart' || hint === 'session_start';
-  }
-  return false;
-}
-
-function tryAcquireSpawnLock(lockPath: string, staleMs = 6000): boolean {
-  try {
-    const fd = openSync(lockPath, 'wx');
-    writeFileSync(fd, String(process.pid));
-    closeSync(fd);
-    return true;
-  } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') return false;
-    try {
-      const ageMs = Date.now() - statSync(lockPath).mtimeMs;
-      if (ageMs > staleMs) {
-        unlinkSync(lockPath);
-        const fd = openSync(lockPath, 'wx');
-        writeFileSync(fd, String(process.pid));
-        closeSync(fd);
-        return true;
-      }
-    } catch {
-      // Another concurrent emit acquired the lock
-    }
-    return false;
-  }
-}
-
-async function ensureHubAndPost(
-  signal: RawAgentSignal,
-  options: {
-    host: string;
-    port: number;
-    source: string;
-    eventHint?: string;
-    autoStart: boolean;
-  },
-): Promise<boolean> {
-  const delivered = await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 120 });
-  if (delivered) return true;
-  if (!options.autoStart || !shouldAutoStartHub(signal, options.eventHint)) return false;
-
-  const lockPath = join(tmpdir(), `agent-pet-hub-spawn-${options.port}.lock`);
-  const acquired = tryAcquireSpawnLock(lockPath);
-
-  if (acquired) {
-    try {
-      const cliEntryPath = fileURLToPath(import.meta.url);
-      const svcArgs = [cliEntryPath, 'service', '--host', options.host, '--port', String(options.port)];
-      if (args.includes('--headless')) {
-        svcArgs.push('--headless');
-      }
-      const child = spawn(process.execPath, svcArgs, {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      });
-      child.unref();
-    } catch {
-      try {
-        unlinkSync(lockPath);
-      } catch {
-        // ignore
-      }
-      return false;
-    }
-  }
-
-  try {
-    const deadline = Date.now() + 2500;
-    while (Date.now() < deadline) {
-      await sleep(80);
-      const probe = await probeHub({ host: options.host, port: options.port, timeoutMs: 150 });
-      if (probe.running) {
-        return await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 250 });
-      }
-    }
-    return false;
-  } finally {
-    if (acquired) {
-      try {
-        unlinkSync(lockPath);
-      } catch {
-        // ignore
-      }
-    }
-  }
-}
-
 async function runEmit(): Promise<void> {
   const source = getFlag('--source') || 'custom';
   const eventHint = getFlag('--event');
@@ -300,6 +196,7 @@ async function runEmit(): Promise<void> {
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const autoStart = !args.includes('--no-autostart') && process.env.AGENT_PET_NO_AUTOSTART !== '1';
+  const headless = args.includes('--headless');
 
   let rawStdin = '';
   if (!process.stdin.isTTY) {
@@ -332,15 +229,17 @@ async function runEmit(): Promise<void> {
 
   const signal = translateHookToSignal(source, parsed, { eventHint, toolHint });
   if (signal) {
-    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart });
+    await dispatchHookSignal(signal, {
+      host,
+      port,
+      eventHint,
+      autoStart,
+      headless,
+      cliPath: CLI_ENTRY_PATH,
+    });
   }
 }
 
-/**
- * Layer 3 — Independent Presentation Process:
- * Pure SSE Consumer subscribing to the middle-layer Hub.
- * Auto-hides floating overlay when agents = [], shows instantly when >= 1 agent is online.
- */
 function runPet(): void {
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
@@ -383,12 +282,6 @@ function runPet(): void {
   process.on('SIGTERM', shutdown);
 }
 
-/**
- * Layer 2 — Unified Middle-Layer Service:
- * Exclusively hosts the canonical AgentStateHubServer (127.0.0.1:47291),
- * runs local GUI Agent Lifecycle Adapters (WorkBuddy / Cursor),
- * and supervises the independent Layer 3 Presentation Process (`agent-pet pet`).
- */
 async function runService(): Promise<void> {
   const sub = args[1];
   if (sub === 'install') {
@@ -433,130 +326,23 @@ async function runService(): Promise<void> {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const GUI_LEASE_MS = 15_000;
-  const GUI_HEARTBEAT_MS = 5_000;
+  const started = await startMiddleLayerService({
+    host,
+    port,
+    headless,
+    intervalMs,
+    explicitWatch,
+    cliPath: CLI_ENTRY_PATH,
+  });
 
-  const registry = new AgentStateRegistry();
-  const server = new AgentStateHubServer(registry, { host, port });
-
-  const started = await server.start();
   if (!started.ok) {
     console.error(`[agent-pet service] Failed to bind Hub on ${host}:${port}: ${started.reason}`);
-    registry.dispose();
     process.exitCode = 1;
     return;
   }
 
-  console.log(`[agent-pet service] Canonical Hub listening on http://${host}:${started.port} (SSE: /v1/stream)`);
-
-  // Supervise independent Layer 3 Presentation Process (`agent-pet pet`)
-  let petChild: ChildProcess | null = null;
-  let petDismissed = false;
-  let shuttingDown = false;
-  let lastAgentCount = 0;
-
-  const ensurePetPresenter = (): void => {
-    if (headless || shuttingDown || petChild) return;
-    const cliEntryPath = fileURLToPath(import.meta.url);
-    const child = spawn(
-      process.execPath,
-      [cliEntryPath, 'pet', '--host', host, '--port', String(started.port ?? port)],
-      {
-        stdio: 'inherit',
-        windowsHide: true,
-      },
-    );
-    petChild = child;
-    petDismissed = false;
-    child.on('exit', (code) => {
-      if (petChild === child) petChild = null;
-      if (shuttingDown) return;
-      if (code === 0) {
-        // User explicitly quit the pet window; wait until a new agent session wakes it.
-        petDismissed = true;
-      } else {
-        setTimeout(() => {
-          if (!shuttingDown && !petDismissed) ensurePetPresenter();
-        }, 1500).unref?.();
-      }
-    });
-  };
-
-  ensurePetPresenter();
-
-  // Wake presenter automatically when online agents transition 0 -> >0
-  registry.subscribe((snap) => {
-    const count = snap.agents.length;
-    if (lastAgentCount === 0 && count > 0 && petDismissed) {
-      ensurePetPresenter();
-    }
-    lastAgentCount = count;
-  });
-
-  // Middle-layer GUI Agent Lifecycle Adapter (WorkBuddy / Cursor)
-  const trackedApps = new Map<string, { pid: string; lastHeartbeatAt: number }>();
-  let polling = false;
-
-  const resolveWatchedIds = (): Set<string> => {
-    if (explicitWatch && explicitWatch.length > 0) {
-      return new Set(explicitWatch);
-    }
-    const connected = detectInstalledProviders()
-      .filter((p) => p.connected && WATCHED_GUI_APPS.some((w) => w.agentId === p.id))
-      .map((p) => p.id);
-    return new Set(connected);
-  };
-
-  const pollOnce = async (): Promise<void> => {
-    if (polling || shuttingDown) return;
-    polling = true;
-    try {
-      const watchedIds = resolveWatchedIds();
-      const running = watchedIds.size > 0 ? await scanRunningGuiAgents(watchedIds) : new Map<string, string>();
-      const now = Date.now();
-
-      for (const [agentId, pid] of running.entries()) {
-        const prev = trackedApps.get(agentId);
-        if (!prev || prev.pid !== pid) {
-          trackedApps.set(agentId, { pid, lastHeartbeatAt: now });
-          console.log(`[agent-pet service] Adapter detected ${agentId} launch (pid=${pid}) -> register`);
-          registry.ingest({ agentId, source: agentId, event: 'register', leaseMs: GUI_LEASE_MS });
-        } else if (now - prev.lastHeartbeatAt >= GUI_HEARTBEAT_MS) {
-          prev.lastHeartbeatAt = now;
-          registry.ingest({ agentId, source: agentId, event: 'heartbeat', leaseMs: GUI_LEASE_MS });
-        }
-      }
-
-      for (const agentId of Array.from(trackedApps.keys())) {
-        if (!running.has(agentId)) {
-          trackedApps.delete(agentId);
-          console.log(`[agent-pet service] Adapter detected ${agentId} exit -> client_exit`);
-          registry.ingest({ agentId, source: agentId, event: 'client_exit' });
-        }
-      }
-    } finally {
-      polling = false;
-    }
-  };
-
-  await pollOnce();
-  const pollTimer = setInterval(() => {
-    void pollOnce();
-  }, intervalMs);
-
   const shutdown = async (): Promise<void> => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    clearInterval(pollTimer);
-    if (petChild && !petChild.killed) {
-      try {
-        petChild.kill('SIGTERM');
-      } catch {
-        // ignore
-      }
-    }
-    await server.stop();
-    registry.dispose();
+    await started.service.stop();
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown());
@@ -565,7 +351,7 @@ async function runService(): Promise<void> {
 
 function runSetup(): void {
   const providers = detectInstalledProviders();
-  console.log('\n@agent-pet/agent-state — Local Agent Provider Discovery\n');
+  console.log('\n@agent-pet/agent-adapters — Local Agent Discovery\n');
   for (const p of providers) {
     const installedMark = p.detected ? 'detected' : 'not found';
     const connMark = p.connected ? 'CONNECTED' : p.mode === 'cordis-plugin' ? 'plugin' : 'not connected';
@@ -578,7 +364,9 @@ function runSetup(): void {
   console.log('  npm run connect -- cursor');
   console.log('  dsh plugin --profile desktop add github:theshu2024/agent-pet');
   if (process.platform === 'darwin') {
-    console.log(`\nCompanion daemon (auto-show on open / hide on quit): ${isCompanionDaemonInstalled() ? 'INSTALLED' : 'not installed (run: npm run daemon:install)'}\n`);
+    console.log(
+      `\nMiddle-layer service (show on open / hide on quit): ${isCompanionDaemonInstalled() ? 'INSTALLED' : 'not installed (run: npm run service:install)'}\n`,
+    );
   } else {
     console.log('');
   }
@@ -604,7 +392,7 @@ function runConnect(disconnect = false): void {
     );
     if (!stillWatchingGui && isCompanionDaemonInstalled()) {
       uninstallCompanionDaemon();
-      console.log('[agent-pet] Uninstalled companion daemon (no connected GUI Agents remain).');
+      console.log('[agent-pet] Uninstalled middle-layer service (no connected GUI Agents remain).');
     }
   } else {
     const res = installProviderHooks(target);
@@ -618,9 +406,9 @@ function runConnect(disconnect = false): void {
     if (isGuiApp && process.platform === 'darwin' && !args.includes('--no-daemon')) {
       const daemonRes = installCompanionDaemon();
       if (daemonRes.ok) {
-        console.log('[agent-pet] Companion daemon installed & started (pet appears on app open, hides on quit).');
+        console.log('[agent-pet] Service installed & started (pet appears on app open, hides on quit).');
       } else {
-        console.warn(`[agent-pet] Could not auto-install companion daemon: ${daemonRes.reason}`);
+        console.warn(`[agent-pet] Could not auto-install service: ${daemonRes.reason}`);
       }
     }
   }

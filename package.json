@@ -1,7 +1,7 @@
 {
   "name": "agent-pet",
   "version": "0.3.0",
-  "description": "Monorepo for @agent-pet/agent-state (universal local AI Agent state SDK & SSE Hub) and @agent-pet/pet-consumer (macOS + Windows Cozy Desk Kitten).",
+  "description": "3-layer monorepo: @agent-pet/agent-state (canonical state engine & Hub), @agent-pet/agent-adapters (multi-agent listeners & service), and @agent-pet/pet-consumer (macOS + Windows Cozy Desk Kitten).",
   "type": "module",
   "workspaces": [
     "packages/*"

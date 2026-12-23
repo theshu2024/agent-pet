@@ -1,4 +1,4 @@
-import type { RawAgentSignal } from '../types.js';
+import type { RawAgentSignal } from '../../../agent-state/src/index.js';
 
 const SOURCE = 'deepseek-harness';
 

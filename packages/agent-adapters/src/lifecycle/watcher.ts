@@ -2,10 +2,9 @@ import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { REPO_ROOT } from './setup.js';
+import { DEFAULT_CLI_PATH } from '../hooks/setup.js';
 
 export const LAUNCH_AGENT_LABEL = 'com.agent-pet.daemon';
-const DEFAULT_CLI_PATH = join(REPO_ROOT, 'dist', 'bin', 'agent-pet.js');
 
 export interface WatchedAppRule {
   agentId: string;
@@ -184,7 +183,7 @@ export function installCompanionDaemon(options: {
   if (process.platform !== 'darwin') {
     return {
       ok: false,
-      reason: `Auto-start LaunchAgent is currently supported on macOS; on ${process.platform}, run "npm run daemon" directly.`,
+      reason: `Auto-start LaunchAgent is currently supported on macOS; on ${process.platform}, run "npm run service" directly.`,
     };
   }
 

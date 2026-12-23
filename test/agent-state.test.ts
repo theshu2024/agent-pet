@@ -6,8 +6,13 @@ import { join } from 'node:path';
 import {
   AgentStateMachine,
   AgentStateRegistry,
-  buildLaunchAgentPlist,
   classifyToolActivity,
+  resolveProviderMeta,
+  type AgentSnapshot,
+  type AgentStateRecord,
+} from '../packages/agent-state/src/index.js';
+import {
+  buildLaunchAgentPlist,
   detectInstalledProviders,
   fromDshApprovalAsked,
   fromDshApprovalDecided,
@@ -15,12 +20,9 @@ import {
   fromDshSessionEvent,
   installProviderHooks,
   matchRunningAgentsFromProcessList,
-  resolveProviderMeta,
   translateHookToSignal,
   uninstallProviderHooks,
-  type AgentSnapshot,
-  type AgentStateRecord,
-} from '../packages/agent-state/src/index.js';
+} from '../packages/agent-adapters/src/index.js';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

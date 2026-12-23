@@ -17,7 +17,7 @@ function findRepoRoot(startDir: string): string {
 }
 
 export const REPO_ROOT = findRepoRoot(__dirname);
-const DEFAULT_CLI_PATH = join(REPO_ROOT, 'dist', 'bin', 'agent-pet.js');
+export const DEFAULT_CLI_PATH = join(REPO_ROOT, 'dist', 'bin', 'agent-pet.js');
 
 export type ProviderInstallMode =
   | 'cordis-plugin'

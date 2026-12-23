@@ -2,27 +2,35 @@
 
 [English](./README.md) | 简体中文
 
-一个高性能、跨平台（**macOS + Windows**）的 **Monorepo** 项目，将状态协议与桌面宠物渲染彻底解耦：
-1. **`@agent-pet/agent-state`**（`packages/agent-state`）—— **UI 无关的通用本地 AI Agent 状态 SDK 与 SSE Hub**，将来自 DeepSeek Harness、WorkBuddy、Codex、豆包工作、Claude Code 和 Cursor 的钩子与事件统一归一化为 9 个标准阶段（`idle`、`listening`、`thinking`、`working`、`waiting_user`、`responding`、`completed`、`error`、`offline`）以及细粒度活动状态。
-2. **`@agent-pet/pet-consumer`**（`packages/pet-consumer`）—— 完全构建在 `@agent-pet/agent-state` 之上的**工位小猫**桌面伴侣，采用 **macOS Swift（`AppKit + SwiftUI`）** 与 **Windows `.NET 8 WPF`** 原生 60fps 渲染！
+一个高性能、跨平台（**macOS + Windows**）的 **三层解耦 Monorepo** 项目：
+1. **`@agent-pet/agent-state`**（`packages/agent-state`）—— **状态统一核心层**：UI 无关、Agent 无关的标准状态机（9 个标准阶段 + 细粒度活动）、带心跳租约的多 Agent 注册表，以及本地 HTTP + SSE Hub（`127.0.0.1:47291`）。
+2. **`@agent-pet/agent-adapters`**（`packages/agent-adapters`）—— **适配与分发中间层**：负责所有不同形态 Agent 的监听与协议翻译（DeepSeek Harness Cordis 插件、WorkBuddy / Codex / Claude Code / Cursor Hooks 与配置注入、GUI 客户端启停监听）以及统一常驻 `service` 编排。
+3. **`@agent-pet/pet-consumer`**（`packages/pet-consumer`）—— **表现消费层**：完全独立的桌面浮层**工位小猫**消费者进程，通过 SSE 订阅 Hub 快照，采用 **macOS Swift（`AppKit + SwiftUI`）** 与 **Windows `.NET 8 WPF`** 原生 60fps 渲染（无在线 Agent 时自动隐藏，0% CPU 待机）。
 
 ---
 
-## 🏗️ Monorepo 架构
+## 🏗️ 三层解耦 Monorepo 架构
 
 ```text
 [DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
-                             │  Providers (Cordis / Hooks / Webhook)
+                             │
                              ▼
-            packages/agent-state (@agent-pet/agent-state)
-              • 9 个标准阶段 + 细粒度活动（零 UI 耦合逻辑）
-              • 防抖防闪烁、授权审批高优抢占、隐私安全
-              • 本地 HTTP + 一对多 SSE Hub (http://127.0.0.1:47291/v1/stream)
+      packages/agent-adapters (@agent-pet/agent-adapters)
+        • dsh/        — DeepSeek Harness Cordis 插件与事件归一化
+        • hooks/      — WorkBuddy / Codex / Claude / Cursor Hooks 与一键接入
+        • lifecycle/  — GUI 客户端打开/退出监听 + macOS LaunchAgent 管理
+        • service.ts  — 统一中间层中枢服务编排（Hub + 监听 + 表现层守护）
+                             │  标准信号 RawAgentSignal
+                             ▼
+        packages/agent-state (@agent-pet/agent-state)
+          • 9 个标准阶段 + 细粒度活动（零 UI / 具体 Agent 耦合）
+          • 防抖防闪烁、授权审批抢占、心跳租约自动摘除
+          • 本地 HTTP + 一对多 SSE Hub (http://127.0.0.1:47291/v1/stream)
                     │                         │
-           (通过 SDK / SSE 订阅)       (通过 SDK / SSE 订阅)
+           (通过 SSE 订阅)             (通过 SSE 订阅)
                     ▼                         ▼
      packages/pet-consumer              任意其他消费者！
-   (工位小猫桌面端：macOS / Win)     (系统通知、菜单栏、CLI 状态流、硬件外设)
+   (独立工位小猫浮层：macOS / Win)   (系统通知、菜单栏、CLI 状态流、硬件外设)
 ```
 
 完整架构设计请参考 [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md)。
