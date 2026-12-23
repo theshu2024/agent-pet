@@ -69,12 +69,12 @@ curl -X POST http://127.0.0.1:47291/v1/signals \
 
 ```bash
 npm run setup                       # 扫描 macOS / Windows 上已安装的本地 Agent
-npm run connect -- workbuddy        # 注入 Hook + 安装伴随守护进程（打开客户端即出猫，退出即消失）
+npm run connect -- workbuddy        # 注入 Hook + 安装常驻中枢服务（打开客户端即出猫，退出即隐藏）
 npm run connect -- codex
 npm run connect -- claude-code
 npm run connect -- cursor
-npm run daemon:install              # 手动安装/重启 macOS LaunchAgent 伴随守护进程
-npm run hub                         # 可选：手动独立运行 Hub + 工位小猫
+npm run service:install             # 手动安装/重启三层架构常驻服务（Hub + 适配层 + 独立宠物浮层）
+npm run pet                         # 可选：单独启动表现层浮层宠物进程（纯 SSE 监听）
 npm run demo                        # 单宠全动作演示
 npm run demo:multi                  # 多宠同桌编队演示（1->2->3品字型->4田字型）
 ```

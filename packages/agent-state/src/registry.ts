@@ -11,6 +11,7 @@ import {
 export interface AgentStateRegistryOptions {
   secondaryIdleEvictMs?: number;
   staleBusyTimeoutMs?: number;
+  sweepIntervalMs?: number;
   machineOptions?: AgentStateMachineOptions;
 }
 
@@ -21,11 +22,13 @@ interface AgentRegistryEntry {
   createdAt: number;
   lastSignalAt: number;
   sticky: boolean;
+  leaseMs: number | null;
 }
 
 const DEFAULT_REGISTRY_OPTIONS: Required<AgentStateRegistryOptions> = {
   secondaryIdleEvictMs: 120_000,
   staleBusyTimeoutMs: 90_000,
+  sweepIntervalMs: 3_000,
   machineOptions: {},
 };
 
@@ -55,7 +58,13 @@ export class AgentStateRegistry {
 
   ensureAgent(
     agentId: string,
-    meta: { sticky?: boolean; displayName?: string; shortBadge?: string; brandColor?: string } = {},
+    meta: {
+      sticky?: boolean;
+      leaseMs?: number;
+      displayName?: string;
+      shortBadge?: string;
+      brandColor?: string;
+    } = {},
   ): AgentRegistryEntry {
     const profile = resolveProviderMeta(agentId, meta);
     let entry = this.agents.get(profile.id);
@@ -70,11 +79,13 @@ export class AgentStateRegistry {
         createdAt: now,
         lastSignalAt: now,
         sticky: Boolean(meta.sticky),
+        leaseMs: typeof meta.leaseMs === 'number' && meta.leaseMs > 0 ? meta.leaseMs : null,
       };
       this.agents.set(profile.id, entry);
       this.broadcast();
-    } else if (meta.sticky) {
-      entry.sticky = true;
+    } else {
+      if (meta.sticky) entry.sticky = true;
+      if (typeof meta.leaseMs === 'number' && meta.leaseMs > 0) entry.leaseMs = meta.leaseMs;
     }
     return entry;
   }
@@ -102,8 +113,13 @@ export class AgentStateRegistry {
       displayName: signal.displayName || signal.label,
       shortBadge: signal.shortBadge || signal.badge,
       brandColor: signal.brandColor || signal.colorHex,
+      leaseMs: signal.leaseMs,
     });
     entry.lastSignalAt = Date.now();
+
+    if (kind === 'register' || kind === 'heartbeat') {
+      return;
+    }
 
     if (
       (kind === 'session_end' || kind === 'disconnect' || kind === 'offline') &&
@@ -184,6 +200,15 @@ export class AgentStateRegistry {
 
       for (const [id, entry] of this.agents.entries()) {
         const silentMs = now - entry.lastSignalAt;
+
+        // Lease-based eviction: automatically removes crashed/vanished producers
+        if (entry.leaseMs != null && entry.leaseMs > 0 && silentMs > entry.leaseMs) {
+          entry.machine.dispose();
+          this.agents.delete(id);
+          changed = true;
+          continue;
+        }
+
         const phase = entry.machine.phase;
         const isBusy =
           phase === 'listening' ||
@@ -199,6 +224,7 @@ export class AgentStateRegistry {
 
         if (
           !entry.sticky &&
+          entry.leaseMs == null &&
           this.agents.size > 1 &&
           (phase === 'idle' || phase === 'offline') &&
           this.options.secondaryIdleEvictMs > 0 &&
@@ -213,7 +239,7 @@ export class AgentStateRegistry {
       if (changed) {
         this.broadcast();
       }
-    }, 5000);
+    }, this.options.sweepIntervalMs);
     this._sweepTimer.unref?.();
   }
 }

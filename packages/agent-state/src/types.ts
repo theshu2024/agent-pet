@@ -95,6 +95,7 @@ export interface RawAgentSignal {
   isError?: boolean;
   turn?: number;
   step?: number;
+  leaseMs?: number;
   ts?: number;
 }
 
@@ -111,7 +112,7 @@ export const KNOWN_PROVIDERS: Record<string, AgentProviderMeta> = {
     displayName: 'WorkBuddy',
     shortBadge: 'WB',
     brandColor: '#8B5CF6',
-    capabilities: { thinking: false, toolGranularity: true, approval: true, subagent: false },
+    capabilities: { thinking: false, toolGranularity: true, approval: true, subagent: true },
   },
   'doubao-work': {
     id: 'doubao-work',

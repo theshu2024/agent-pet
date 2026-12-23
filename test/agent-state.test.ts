@@ -360,6 +360,46 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
 
     const plist = buildLaunchAgentPlist({ nodePath: '/usr/local/bin/node', cliPath: '/tmp/agent-pet.js' });
     assert.ok(plist.includes('<string>com.agent-pet.daemon</string>'));
-    assert.ok(plist.includes('<string>daemon</string>'));
+    assert.ok(plist.includes('<string>service</string>'));
+  });
+
+  it('tracks multi-agent register/heartbeat/client_exit lifecycle and expires crashed leases cleanly', async () => {
+    const snapshots: AgentSnapshot[] = [];
+    const registry = new AgentStateRegistry({ sweepIntervalMs: 30, machineOptions: { minDwellMs: 0 } });
+    registry.subscribe((s) => snapshots.push(s), { emitInitial: true });
+
+    assert.equal(snapshots.at(-1)?.agents.length, 0);
+
+    // 1. WB opens -> [WB]
+    registry.ingest({ agentId: 'workbuddy', event: 'register', leaseMs: 120 });
+    assert.deepEqual(snapshots.at(-1)?.agents.map((a) => a.agentId), ['workbuddy']);
+
+    // 2. DSH opens -> [WB, DS]
+    registry.ingest({ agentId: 'deepseek-harness', event: 'register', leaseMs: 120 });
+    assert.deepEqual(snapshots.at(-1)?.agents.map((a) => a.agentId), ['workbuddy', 'deepseek-harness']);
+
+    // 3. Heartbeat preserves busy phase without resetting to idle
+    registry.ingest({ agentId: 'workbuddy', event: 'tool_start', toolName: 'edit_file', leaseMs: 120 });
+    registry.ingest({ agentId: 'workbuddy', event: 'heartbeat', leaseMs: 120 });
+    assert.equal(
+      snapshots.at(-1)?.agents.find((a) => a.agentId === 'workbuddy')?.activity,
+      'editing',
+    );
+
+    // 4. WB quits -> [DS]
+    registry.ingest({ agentId: 'workbuddy', event: 'client_exit' });
+    assert.deepEqual(snapshots.at(-1)?.agents.map((a) => a.agentId), ['deepseek-harness']);
+
+    // 5. DSH quits -> [] (auto-hide)
+    registry.ingest({ agentId: 'deepseek-harness', event: 'client_exit' });
+    assert.equal(snapshots.at(-1)?.agents.length, 0);
+
+    // 6. Crashed producer (no client_exit) auto-expires after leaseMs
+    registry.ingest({ agentId: 'workbuddy', event: 'register', leaseMs: 70 });
+    assert.equal(registry.getSnapshot().agents.length, 1);
+    await wait(140);
+    assert.equal(registry.getSnapshot().agents.length, 0);
+
+    registry.dispose();
   });
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, openSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,9 +44,10 @@ function printHelp(): void {
 agent-pet — Universal Agent State Hub (@agent-pet/agent-state) + Cozy Desk Kitten (@agent-pet/pet-consumer)
 
 Usage:
-  agent-pet hub                 Start persistent Agent State Hub (HTTP + SSE /v1/stream) + Desk Kitty
-  agent-pet daemon [install|uninstall|status]
-                                Watch connected GUI Agents (WorkBuddy / Cursor): show pet on open, hide on quit
+  agent-pet service [install|uninstall|status]
+                                Run/install unified middle-layer service (Hub + GUI Adapters + Pet Presenter)
+  agent-pet pet                 Run standalone Presentation Layer floating pet (subscribes to Hub SSE)
+  agent-pet hub                 Start standalone Agent State Hub (HTTP + SSE /v1/stream) + Desk Kitty
   agent-pet stream              Subscribe to live canonical AgentSnapshot SSE stream in your terminal
   agent-pet setup               Auto-detect installed Agents & show hook connection status
   agent-pet connect <agent>     One-click inject hooks (workbuddy | codex | claude-code | cursor)
@@ -239,7 +240,6 @@ async function ensureHubAndPost(
     source: string;
     eventHint?: string;
     autoStart: boolean;
-    autoExit?: boolean;
   },
 ): Promise<boolean> {
   const delivered = await postSignal(signal, { host: options.host, port: options.port, timeoutMs: 120 });
@@ -252,23 +252,11 @@ async function ensureHubAndPost(
   if (acquired) {
     try {
       const cliEntryPath = fileURLToPath(import.meta.url);
-      const hubArgs = [
-        cliEntryPath,
-        'hub',
-        '--host',
-        options.host,
-        '--port',
-        String(options.port),
-        '--primary',
-        options.source,
-      ];
-      if (options.autoExit) {
-        hubArgs.push('--auto-exit');
-      }
+      const svcArgs = [cliEntryPath, 'service', '--host', options.host, '--port', String(options.port)];
       if (args.includes('--headless')) {
-        hubArgs.push('--headless');
+        svcArgs.push('--headless');
       }
-      const child = spawn(process.execPath, hubArgs, {
+      const child = spawn(process.execPath, svcArgs, {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
@@ -344,53 +332,170 @@ async function runEmit(): Promise<void> {
 
   const signal = translateHookToSignal(source, parsed, { eventHint, toolHint });
   if (signal) {
-    const autoExit = WATCHED_GUI_APPS.some((a) => a.agentId === source);
-    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart, autoExit });
+    await ensureHubAndPost(signal, { host, port, source, eventHint, autoStart });
   }
 }
 
-async function runDaemon(): Promise<void> {
+/**
+ * Layer 3 — Independent Presentation Process:
+ * Pure SSE Consumer subscribing to the middle-layer Hub.
+ * Auto-hides floating overlay when agents = [], shows instantly when >= 1 agent is online.
+ */
+function runPet(): void {
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
+  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const startHidden = !args.includes('--visible');
+
+  let shuttingDown = false;
+  const client = new AgentStateClient({ host, port, reconnectMs: 1200 });
+  const consumer = new PetConsumer({
+    showBubble: true,
+    alwaysShowBadge: !args.includes('--hide-badge'),
+    alwaysOnTop: true,
+    scale: Number(getFlag('--scale') || 1.0),
+    startHidden,
+    logger: console,
+    onExit: (code) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      client.close();
+      process.exit(code ?? 0);
+    },
+  }).attachClient(client);
+
+  if (!consumer.start()) {
+    console.error('[agent-pet pet] Native Desk Kitty binary unavailable on this OS.');
+    process.exitCode = 1;
+    return;
+  }
+
+  client.connect();
+  console.log(`[agent-pet pet] Floating presenter subscribed to http://${host}:${port}/v1/stream`);
+
+  const shutdown = (): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    client.close();
+    consumer.dispose();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+/**
+ * Layer 2 — Unified Middle-Layer Service:
+ * Exclusively hosts the canonical AgentStateHubServer (127.0.0.1:47291),
+ * runs local GUI Agent Lifecycle Adapters (WorkBuddy / Cursor),
+ * and supervises the independent Layer 3 Presentation Process (`agent-pet pet`).
+ */
+async function runService(): Promise<void> {
   const sub = args[1];
   if (sub === 'install') {
     const res = installCompanionDaemon();
     if (!res.ok) {
-      console.error(`[agent-pet] Failed to install companion daemon: ${res.reason}`);
+      console.error(`[agent-pet] Failed to install agent-pet service: ${res.reason}`);
       process.exitCode = 1;
       return;
     }
-    console.log(`[agent-pet] Companion daemon installed & started (${res.plistPath})`);
-    console.log('[agent-pet] Pet will now appear automatically when WorkBuddy/Cursor opens and hide when it quits.');
+    console.log(`[agent-pet] Service installed & started (${res.plistPath})`);
+    console.log('[agent-pet] Hub + Adapters + Floating Pet Presenter are now active automatically.');
     return;
   }
 
   if (sub === 'uninstall') {
     const res = uninstallCompanionDaemon();
     if (!res.ok) {
-      console.error(`[agent-pet] Failed to uninstall companion daemon: ${res.reason}`);
+      console.error(`[agent-pet] Failed to uninstall agent-pet service: ${res.reason}`);
       process.exitCode = 1;
       return;
     }
-    console.log(`[agent-pet] Companion daemon uninstalled${res.plistPath ? ` (${res.plistPath})` : ''}.`);
+    console.log(`[agent-pet] Service uninstalled${res.plistPath ? ` (${res.plistPath})` : ''}.`);
     return;
   }
 
   if (sub === 'status') {
     const installed = isCompanionDaemonInstalled();
-    console.log(`[agent-pet] Companion LaunchAgent: ${installed ? 'INSTALLED' : 'not installed'}`);
+    const probe = await probeHub();
+    console.log(`[agent-pet] Service LaunchAgent: ${installed ? 'INSTALLED' : 'not installed'}`);
+    console.log(
+      `[agent-pet] Hub (127.0.0.1:${probe.port}): ${probe.running ? `RUNNING (${probe.activeAgents ?? 0} active agents)` : 'stopped'}`,
+    );
     return;
   }
 
   const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const headless = args.includes('--headless');
   const intervalMs = Math.max(500, Number(getFlag('--interval') || 1500));
   const explicitWatch = getFlag('--watch')
     ?.split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const trackedPids = new Map<string, string>();
+  const GUI_LEASE_MS = 15_000;
+  const GUI_HEARTBEAT_MS = 5_000;
+
+  const registry = new AgentStateRegistry();
+  const server = new AgentStateHubServer(registry, { host, port });
+
+  const started = await server.start();
+  if (!started.ok) {
+    console.error(`[agent-pet service] Failed to bind Hub on ${host}:${port}: ${started.reason}`);
+    registry.dispose();
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`[agent-pet service] Canonical Hub listening on http://${host}:${started.port} (SSE: /v1/stream)`);
+
+  // Supervise independent Layer 3 Presentation Process (`agent-pet pet`)
+  let petChild: ChildProcess | null = null;
+  let petDismissed = false;
+  let shuttingDown = false;
+  let lastAgentCount = 0;
+
+  const ensurePetPresenter = (): void => {
+    if (headless || shuttingDown || petChild) return;
+    const cliEntryPath = fileURLToPath(import.meta.url);
+    const child = spawn(
+      process.execPath,
+      [cliEntryPath, 'pet', '--host', host, '--port', String(started.port ?? port)],
+      {
+        stdio: 'inherit',
+        windowsHide: true,
+      },
+    );
+    petChild = child;
+    petDismissed = false;
+    child.on('exit', (code) => {
+      if (petChild === child) petChild = null;
+      if (shuttingDown) return;
+      if (code === 0) {
+        // User explicitly quit the pet window; wait until a new agent session wakes it.
+        petDismissed = true;
+      } else {
+        setTimeout(() => {
+          if (!shuttingDown && !petDismissed) ensurePetPresenter();
+        }, 1500).unref?.();
+      }
+    });
+  };
+
+  ensurePetPresenter();
+
+  // Wake presenter automatically when online agents transition 0 -> >0
+  registry.subscribe((snap) => {
+    const count = snap.agents.length;
+    if (lastAgentCount === 0 && count > 0 && petDismissed) {
+      ensurePetPresenter();
+    }
+    lastAgentCount = count;
+  });
+
+  // Middle-layer GUI Agent Lifecycle Adapter (WorkBuddy / Cursor)
+  const trackedApps = new Map<string, { pid: string; lastHeartbeatAt: number }>();
   let polling = false;
-  let stopped = false;
 
   const resolveWatchedIds = (): Set<string> => {
     if (explicitWatch && explicitWatch.length > 0) {
@@ -403,35 +508,30 @@ async function runDaemon(): Promise<void> {
   };
 
   const pollOnce = async (): Promise<void> => {
-    if (polling || stopped) return;
+    if (polling || shuttingDown) return;
     polling = true;
     try {
       const watchedIds = resolveWatchedIds();
       const running = watchedIds.size > 0 ? await scanRunningGuiAgents(watchedIds) : new Map<string, string>();
+      const now = Date.now();
 
       for (const [agentId, pid] of running.entries()) {
-        if (trackedPids.get(agentId) !== pid) {
-          trackedPids.set(agentId, pid);
-          console.log(`[agent-pet daemon] Detected ${agentId} launch (pid=${pid}) -> waking Desk Kitty`);
-          await ensureHubAndPost(
-            { agentId, source: agentId, event: 'idle' },
-            {
-              host,
-              port,
-              source: agentId,
-              eventHint: 'SessionStart',
-              autoStart: true,
-              autoExit: true,
-            },
-          );
+        const prev = trackedApps.get(agentId);
+        if (!prev || prev.pid !== pid) {
+          trackedApps.set(agentId, { pid, lastHeartbeatAt: now });
+          console.log(`[agent-pet service] Adapter detected ${agentId} launch (pid=${pid}) -> register`);
+          registry.ingest({ agentId, source: agentId, event: 'register', leaseMs: GUI_LEASE_MS });
+        } else if (now - prev.lastHeartbeatAt >= GUI_HEARTBEAT_MS) {
+          prev.lastHeartbeatAt = now;
+          registry.ingest({ agentId, source: agentId, event: 'heartbeat', leaseMs: GUI_LEASE_MS });
         }
       }
 
-      for (const agentId of Array.from(trackedPids.keys())) {
+      for (const agentId of Array.from(trackedApps.keys())) {
         if (!running.has(agentId)) {
-          trackedPids.delete(agentId);
-          console.log(`[agent-pet daemon] Detected ${agentId} exit -> dismissing pet`);
-          await postSignal({ agentId, source: agentId, event: 'client_exit' }, { host, port, timeoutMs: 250 });
+          trackedApps.delete(agentId);
+          console.log(`[agent-pet service] Adapter detected ${agentId} exit -> client_exit`);
+          registry.ingest({ agentId, source: agentId, event: 'client_exit' });
         }
       }
     } finally {
@@ -439,19 +539,28 @@ async function runDaemon(): Promise<void> {
     }
   };
 
-  console.log(`[agent-pet daemon] Watching connected GUI Agents every ${intervalMs}ms (Hub ${host}:${port})...`);
   await pollOnce();
-  const timer = setInterval(() => {
+  const pollTimer = setInterval(() => {
     void pollOnce();
   }, intervalMs);
 
-  const shutdown = (): void => {
-    stopped = true;
-    clearInterval(timer);
+  const shutdown = async (): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    clearInterval(pollTimer);
+    if (petChild && !petChild.killed) {
+      try {
+        petChild.kill('SIGTERM');
+      } catch {
+        // ignore
+      }
+    }
+    await server.stop();
+    registry.dispose();
     process.exit(0);
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
 }
 
 function runSetup(): void {
@@ -655,8 +764,12 @@ switch (command) {
   case 'hub':
     await runHub();
     break;
+  case 'service':
   case 'daemon':
-    await runDaemon();
+    await runService();
+    break;
+  case 'pet':
+    runPet();
     break;
   case 'stream':
     runStream();

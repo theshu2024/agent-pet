@@ -162,6 +162,7 @@ export interface DesktopPetBridgeOptions {
   alwaysShowBadge?: boolean;
   alwaysOnTop?: boolean;
   scale?: number;
+  startHidden?: boolean;
   logger?: LoggerLike;
   onInteraction?: (evt: Record<string, unknown>) => void;
   onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
@@ -189,7 +190,8 @@ export class DesktopPetBridge {
       return false;
     }
 
-    const child = spawn(build.binaryPath, [], {
+    const spawnArgs = this.options.startHidden ? ['--start-hidden'] : [];
+    const child = spawn(build.binaryPath, spawnArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

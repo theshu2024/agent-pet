@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<string, PetEntity> _cache = new();
     private readonly bool _standalone;
+    private readonly bool _startHidden;
     private Point? _mouseDownScreen;
     private bool _didDrag;
     private CancellationTokenSource? _previewCts;
@@ -31,11 +32,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _standalone = Environment.GetCommandLineArgs().Contains("--standalone");
+        var cmdArgs = Environment.GetCommandLineArgs();
+        _standalone = cmdArgs.Contains("--standalone");
+        _startHidden = cmdArgs.Contains("--start-hidden") && !_standalone;
 
-        var primary = new PetEntity("deepseek-harness", "DS", Color.FromRgb(56, 189, 248), 0);
-        _cache[primary.Id] = primary;
-        PetCanvas.Pets = new List<PetEntity> { primary };
+        if (!_startHidden)
+        {
+            var primary = new PetEntity("deepseek-harness", "DS", Color.FromRgb(56, 189, 248), 0);
+            _cache[primary.Id] = primary;
+            PetCanvas.Pets = new List<PetEntity> { primary };
+        }
+        else
+        {
+            PetCanvas.Pets = new List<PetEntity>();
+            Visibility = Visibility.Hidden;
+        }
 
         SourceInitialized += (_, _) =>
         {
@@ -54,7 +65,13 @@ public partial class MainWindow : Window
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseUp;
 
-        CompositionTarget.Rendering += (_, _) => PetCanvas.Tick(_clock.Elapsed.TotalSeconds);
+        CompositionTarget.Rendering += (_, _) =>
+        {
+            if (IsVisible && PetCanvas.Pets.Count > 0)
+            {
+                PetCanvas.Tick(_clock.Elapsed.TotalSeconds);
+            }
+        };
         Task.Run(ReadStdinLoop);
     }
 
@@ -147,7 +164,12 @@ public partial class MainWindow : Window
         {
             case "roster":
                 _previewCts?.Cancel();
-                if (msg.Pets == null || msg.Pets.Count == 0) return;
+                if (msg.Pets == null || msg.Pets.Count == 0)
+                {
+                    PetCanvas.Pets = new List<PetEntity>();
+                    Hide();
+                    return;
+                }
                 PetCanvas.FormationScale = msg.FormationScale ?? 1.0;
                 var next = new List<PetEntity>();
                 for (var i = 0; i < msg.Pets.Count; i++)
@@ -173,6 +195,7 @@ public partial class MainWindow : Window
                     next.Add(entity);
                 }
                 PetCanvas.Pets = next;
+                if (!IsVisible) Show();
                 break;
 
             case "state":
@@ -189,6 +212,13 @@ public partial class MainWindow : Window
                 primary.TargetY = 0;
                 PetCanvas.FormationScale = 1.0;
                 PetCanvas.Pets = new List<PetEntity> { primary };
+                if (!IsVisible) Show();
+                break;
+
+            case "hide":
+                _previewCts?.Cancel();
+                PetCanvas.Pets = new List<PetEntity>();
+                Hide();
                 break;
 
             case "config":

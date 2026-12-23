@@ -41,6 +41,7 @@ export class PetConsumer {
       alwaysShowBadge: options.alwaysShowBadge ?? true,
       alwaysOnTop: options.alwaysOnTop ?? true,
       scale: options.scale ?? 1.0,
+      startHidden: options.startHidden ?? false,
       logger: options.logger ?? console,
       onInteraction: options.onInteraction,
       onExit: options.onExit,

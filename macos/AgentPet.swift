@@ -624,9 +624,7 @@ final class PetEntity: Identifiable {
 
 @MainActor
 final class PetViewModel: ObservableObject {
-    @Published var pets: [PetEntity] = [
-        PetEntity(id: "deepseek-harness", source: "deepseek-harness", label: "DeepSeek Harness", badge: "DS")
-    ]
+    @Published var pets: [PetEntity]
     @Published var formationScale: Double = 1.0
     @Published var showBubble: Bool = true
     @Published var alwaysShowBadge: Bool = true
@@ -637,11 +635,16 @@ final class PetViewModel: ObservableObject {
 
     private var entityCache: [String: PetEntity] = [:]
     var onConfigChanged: (() -> Void)?
+    var onVisibilityChanged: ((Bool) -> Void)?
     private var previewTask: Task<Void, Never>?
 
-    init() {
-        if let primary = pets.first {
-            entityCache[primary.id] = primary
+    init(startEmpty: Bool = false) {
+        if startEmpty {
+            self.pets = []
+        } else {
+            let primary = PetEntity(id: "deepseek-harness", source: "deepseek-harness", label: "DeepSeek Harness", badge: "DS")
+            self.pets = [primary]
+            self.entityCache[primary.id] = primary
         }
     }
 
@@ -650,6 +653,7 @@ final class PetViewModel: ObservableObject {
     }
 
     var effectiveMenuStatus: String {
+        if pets.isEmpty { return "待机中（等待 Agent 启动）" }
         if isPetted { return "呼噜呼噜~ ♥" }
         if pets.count > 1 {
             return "\(pets.count) 只小猫同桌办公中"
@@ -661,7 +665,13 @@ final class PetViewModel: ObservableObject {
         switch msg.kind {
         case "roster":
             previewTask?.cancel()
-            guard let incomingPets = msg.pets, !incomingPets.isEmpty else { return }
+            let incomingPets = msg.pets ?? []
+            if incomingPets.isEmpty {
+                pets = []
+                objectWillChange.send()
+                onVisibilityChanged?(false)
+                return
+            }
             formationScale = msg.formationScale ?? 1.0
             var nextList: [PetEntity] = []
             for (idx, item) in incomingPets.enumerated() {
@@ -700,6 +710,7 @@ final class PetViewModel: ObservableObject {
             }
             pets = nextList
             objectWillChange.send()
+            onVisibilityChanged?(true)
 
         case "state":
             previewTask?.cancel()
@@ -716,6 +727,13 @@ final class PetViewModel: ObservableObject {
             formationScale = 1.0
             pets = [primary]
             objectWillChange.send()
+            onVisibilityChanged?(true)
+
+        case "hide":
+            previewTask?.cancel()
+            pets = []
+            objectWillChange.send()
+            onVisibilityChanged?(false)
 
         case "config":
             if let bubble = msg.showBubble { showBubble = bubble }
@@ -756,6 +774,7 @@ final class PetViewModel: ObservableObject {
             primary.targetY = 4
             formationScale = 1.0
             pets = [primary]
+            onVisibilityChanged?(true)
 
             let sequence: [(PetAction, UInt64)] = [
                 (.listening, 1_500_000_000),
@@ -859,44 +878,50 @@ struct CyberCatRootView: View {
     @ObservedObject var vm: PetViewModel
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let isMulti = vm.pets.count > 1
-            let showBadge = isMulti || vm.alwaysShowBadge
+        Group {
+            if vm.pets.isEmpty {
+                Color.clear
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                    let t = timeline.date.timeIntervalSinceReferenceDate
+                    let isMulti = vm.pets.count > 1
+                    let showBadge = isMulti || vm.alwaysShowBadge
 
-            ZStack {
-                // Unified cozy studio rug binding multiple pets into ONE cohesive scene!
-                if isMulti {
-                    CozyStudioMatView(petCount: vm.pets.count, isHovered: vm.isHovered)
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
-                }
+                    ZStack {
+                        // Unified cozy studio rug binding multiple pets into ONE cohesive scene!
+                        if isMulti {
+                            CozyStudioMatView(petCount: vm.pets.count, isHovered: vm.isHovered)
+                                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        }
 
-                // Render top-row pets behind bottom-row pets for natural 2.5D depth
-                ForEach(vm.pets.sorted { $0.targetY < $1.targetY }) { pet in
-                    let _ = pet.rig.step(
-                        now: t,
-                        action: pet.action,
-                        isPetted: vm.isPetted,
-                        targetX: pet.targetX,
-                        targetY: pet.targetY,
-                        targetScale: vm.formationScale,
-                        phaseOffset: pet.phaseOffset
-                    )
+                        // Render top-row pets behind bottom-row pets for natural 2.5D depth
+                        ForEach(vm.pets.sorted { $0.targetY < $1.targetY }) { pet in
+                            let _ = pet.rig.step(
+                                now: t,
+                                action: pet.action,
+                                isPetted: vm.isPetted,
+                                targetX: pet.targetX,
+                                targetY: pet.targetY,
+                                targetScale: vm.formationScale,
+                                phaseOffset: pet.phaseOffset
+                            )
 
-                    SingleDeskCatSlotView(
-                        time: t + pet.phaseOffset,
-                        pet: pet,
-                        isPetted: vm.isPetted,
-                        isHovered: vm.isHovered,
-                        showBubble: vm.showBubble,
-                        showDeskBadge: showBadge
-                    )
-                    .scaleEffect(pet.rig.slotScale)
-                    .opacity(pet.rig.slotOpacity)
-                    .offset(x: pet.rig.posX, y: pet.rig.posY)
+                            SingleDeskCatSlotView(
+                                time: t + pet.phaseOffset,
+                                pet: pet,
+                                isPetted: vm.isPetted,
+                                isHovered: vm.isHovered,
+                                showBubble: vm.showBubble,
+                                showDeskBadge: showBadge
+                            )
+                            .scaleEffect(pet.rig.slotScale)
+                            .opacity(pet.rig.slotOpacity)
+                            .offset(x: pet.rig.posX, y: pet.rig.posY)
+                        }
+                    }
+                    .animation(.spring(response: 0.42, dampingFraction: 0.82), value: isMulti)
                 }
             }
-            .animation(.spring(response: 0.42, dampingFraction: 0.82), value: isMulti)
         }
         .frame(width: 280, height: 256)
         .scaleEffect(vm.scale)
@@ -1978,19 +2003,31 @@ final class DraggablePetHostingView<Content: View>: NSHostingView<Content> {
 
 @MainActor
 final class PetAppDelegate: NSObject, NSApplicationDelegate {
-    let viewModel = PetViewModel()
+    var viewModel: PetViewModel!
     var panel: PetPanel!
     var statusItem: NSStatusItem!
     var standaloneMode: Bool = false
+    var startHidden: Bool = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         standaloneMode = CommandLine.arguments.contains("--standalone")
+        startHidden = CommandLine.arguments.contains("--start-hidden") && !standaloneMode
+        viewModel = PetViewModel(startEmpty: startHidden)
 
         setupFloatingPanel()
         setupStatusBar()
         viewModel.onConfigChanged = { [weak self] in
             self?.syncWindowSettings()
+        }
+        viewModel.onVisibilityChanged = { [weak self] visible in
+            guard let self else { return }
+            if visible {
+                self.panel.orderFrontRegardless()
+            } else {
+                self.panel.orderOut(nil)
+            }
+            self.statusItem.menu = self.buildContextMenu()
         }
 
         startStdinReader()
@@ -2025,7 +2062,9 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
             self?.buildContextMenu() ?? NSMenu()
         }
         p.contentView = hosting
-        p.orderFrontRegardless()
+        if !startHidden {
+            p.orderFrontRegardless()
+        }
         self.panel = p
     }
 
@@ -2147,7 +2186,7 @@ final class PetAppDelegate: NSObject, NSApplicationDelegate {
 
     private func startStdinReader() {
         let isStandalone = standaloneMode
-        let vm = viewModel
+        guard let vm = viewModel else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             let decoder = JSONDecoder()
             while let line = readLine(strippingNewline: true) {

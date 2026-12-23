@@ -69,12 +69,12 @@ curl -X POST http://127.0.0.1:47291/v1/signals \
 
 ```bash
 npm run setup                       # Scan installed Agents on macOS/Windows
-npm run connect -- workbuddy        # Inject hooks + install companion daemon (show on open, hide on quit!)
+npm run connect -- workbuddy        # Inject hooks + install background service (show on open, hide on quit!)
 npm run connect -- codex
 npm run connect -- claude-code
 npm run connect -- cursor
-npm run daemon:install              # Install/restart macOS LaunchAgent lifecycle watcher manually
-npm run hub                         # Optionally run standalone Hub + Desk Kitty manually
+npm run service:install             # Install/restart unified middle-layer service (Hub + Adapters + Pet)
+npm run pet                         # Optionally run standalone floating Pet presenter process (SSE client)
 npm run demo                        # Single-pet full action demo
 npm run demo:multi                  # Multi-pet studio formation demo (1->2->3品字型->4田字型)
 ```

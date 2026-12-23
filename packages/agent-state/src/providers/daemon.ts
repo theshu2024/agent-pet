@@ -136,10 +136,12 @@ export function buildLaunchAgentPlist(options: {
   nodePath?: string;
   cliPath?: string;
   logPath?: string;
+  command?: string;
 } = {}): string {
   const nodePath = options.nodePath ?? process.execPath;
   const cliPath = options.cliPath ?? DEFAULT_CLI_PATH;
-  const logPath = options.logPath ?? join(tmpdir(), 'agent-pet-daemon.log');
+  const logPath = options.logPath ?? join(tmpdir(), 'agent-pet-service.log');
+  const command = options.command ?? 'service';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -151,7 +153,7 @@ export function buildLaunchAgentPlist(options: {
   <array>
     <string>${escapeXml(nodePath)}</string>
     <string>${escapeXml(cliPath)}</string>
-    <string>daemon</string>
+    <string>${escapeXml(command)}</string>
   </array>
   <key>RunAtLoad</key>
   <true/>

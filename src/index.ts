@@ -10,6 +10,7 @@ import {
   fromDshSessionEvent,
   fromDshToolResult,
   postSignal,
+  probeHub,
   type AgentActivity,
   type AgentCapabilities,
   type AgentPhase,
@@ -26,6 +27,8 @@ import {
 } from '../packages/pet-consumer/src/index.js';
 
 export const name = 'agent-pet' as const;
+const DSH_LEASE_MS = 15_000;
+const DSH_HEARTBEAT_MS = 5_000;
 
 export interface AgentPetConfig {
   enabled?: boolean;
@@ -96,55 +99,107 @@ export function apply(
     },
   });
 
-  registry.ensureAgent('deepseek-harness', { sticky: true });
-  consumer.attachRegistry(registry);
-
   let hubServer: AgentStateHubServer | null = null;
-  let remoteHubMode = false;
+  let mode: 'probing' | 'adapter' | 'embedded' = enableHub ? 'probing' : 'embedded';
+  let disposed = false;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  const bufferedSignals: RawAgentSignal[] = [];
 
-  const startLocalConsumer = (): void => {
-    const started = consumer.start();
-    if (started) {
-      logger.info?.(`[agent-pet] Desk Kitty is awake (${process.platform})!`);
+  const postToService = (signal: RawAgentSignal): void => {
+    void postSignal(
+      {
+        agentId: 'deepseek-harness',
+        source: 'deepseek-harness',
+        leaseMs: DSH_LEASE_MS,
+        ...signal,
+      },
+      { host: hubHost, port: hubPort, timeoutMs: 250 },
+    );
+  };
+
+  const enterAdapterMode = (): void => {
+    if (disposed) return;
+    mode = 'adapter';
+    hubServer = null;
+    logger.info?.(
+      `[agent-pet] DSH adapter connected to @agent-pet/agent-state Hub on http://${hubHost}:${hubPort}`,
+    );
+    postToService({ event: 'register' });
+    for (const sig of bufferedSignals.splice(0)) {
+      postToService(sig);
+    }
+    if (!heartbeatTimer) {
+      heartbeatTimer = setInterval(() => {
+        if (!disposed) {
+          postToService({ event: 'heartbeat' });
+        }
+      }, DSH_HEARTBEAT_MS);
+      heartbeatTimer.unref?.();
     }
   };
 
-  if (enableHub) {
-    hubServer = new AgentStateHubServer(registry, {
-      host: hubHost,
-      port: hubPort,
-      onCommand: (cmd) => {
-        if (cmd?.kind === 'pet') consumer.pet();
-      },
-    });
+  const enterEmbeddedMode = (withHub: boolean): void => {
+    if (disposed) return;
+    mode = 'embedded';
+    registry.ensureAgent('deepseek-harness', { sticky: true });
+    consumer.attachRegistry(registry);
+    for (const sig of bufferedSignals.splice(0)) {
+      registry.ingest(sig);
+    }
+    const started = consumer.start();
+    if (started) {
+      logger.info?.(
+        withHub
+          ? `[agent-pet] Embedded Hub + Desk Kitty active (${process.platform}, http://${hubHost}:${hubPort})`
+          : `[agent-pet] Desk Kitty is awake (${process.platform})!`,
+      );
+    }
+  };
 
-    void hubServer.start().then((res) => {
+  if (!enableHub) {
+    enterEmbeddedMode(false);
+  } else {
+    // 3-layer architecture: prefer connecting as a pure Producer Adapter to the
+    // dedicated agent-pet service Hub; fall back to embedded Hub only if no service runs.
+    void probeHub({ host: hubHost, port: hubPort, timeoutMs: 200 }).then(async (probe) => {
+      if (disposed) return;
+      if (probe.running) {
+        enterAdapterMode();
+        return;
+      }
+
+      hubServer = new AgentStateHubServer(registry, {
+        host: hubHost,
+        port: hubPort,
+        onCommand: (cmd) => {
+          if (cmd?.kind === 'pet') consumer.pet();
+        },
+      });
+      const res = await hubServer.start();
+      if (disposed) {
+        void hubServer?.stop();
+        return;
+      }
       if (res.ok) {
-        logger.info?.(
-          `[agent-pet] @agent-pet/agent-state Hub listening on http://${hubHost}:${res.port} (SSE: /v1/stream)`,
-        );
-        startLocalConsumer();
+        enterEmbeddedMode(true);
       } else if (res.code === 'EADDRINUSE') {
-        remoteHubMode = true;
-        hubServer = null;
-        logger.info?.(
-          `[agent-pet] Joined existing @agent-pet/agent-state Hub on http://${hubHost}:${hubPort}`,
-        );
-        void postSignal({ agentId: 'deepseek-harness', event: 'idle' }, { host: hubHost, port: hubPort });
+        enterAdapterMode();
       } else {
         logger.debug?.(`[agent-pet] Hub listen skipped (${res.reason}); running local consumer only.`);
         hubServer = null;
-        startLocalConsumer();
+        enterEmbeddedMode(false);
       }
     });
-  } else {
-    startLocalConsumer();
   }
 
   const dispatchSignal = (signal: RawAgentSignal | null): void => {
-    if (!signal) return;
-    if (remoteHubMode) {
-      void postSignal(signal, { host: hubHost, port: hubPort });
+    if (!signal || disposed) return;
+    if (mode === 'probing') {
+      if (bufferedSignals.length < 32) bufferedSignals.push(signal);
+      return;
+    }
+    if (mode === 'adapter') {
+      postToService(signal);
       return;
     }
     registry.ingest(signal);
@@ -193,8 +248,16 @@ export function apply(
   });
 
   safeOn('dispose', () => {
-    if (remoteHubMode) {
-      void postSignal({ agentId: 'deepseek-harness', event: 'client_exit' }, { host: hubHost, port: hubPort });
+    disposed = true;
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (mode === 'adapter') {
+      void postSignal(
+        { agentId: 'deepseek-harness', source: 'deepseek-harness', event: 'client_exit' },
+        { host: hubHost, port: hubPort, timeoutMs: 250 },
+      );
     }
     void hubServer?.stop();
     consumer.dispose();
