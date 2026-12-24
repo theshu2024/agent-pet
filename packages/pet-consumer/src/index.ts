@@ -1,4 +1,5 @@
-import type { AgentSnapshot, AgentStateClient, AgentStateRegistry } from '../../agent-state/src/index.js';
+import type { AgentSnapshot, AgentStateRegistry } from '../../agent-state/src/index.js';
+import type { AgentBusClient } from '../../agent-bus/src/index.js';
 import {
   DesktopPetBridge,
   ensureMacBinary,
@@ -70,7 +71,7 @@ export class PetConsumer {
     return this;
   }
 
-  attachClient(client: AgentStateClient): this {
+  attachClient(client: AgentBusClient): this {
     this._unsubscribe?.();
     const unsubSnap = client.onSnapshot((snapshot) => this.applySnapshot(snapshot));
     const unsubCmd = client.onCommand((cmd) => {

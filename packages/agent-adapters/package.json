@@ -1,9 +1,0 @@
-{
-  "name": "@agent-pet/agent-adapters",
-  "version": "0.3.0",
-  "description": "Middle-layer AI Agent adapters (DeepSeek Harness Cordis plugin, WorkBuddy/Codex/Claude/Cursor hooks, GUI lifecycle watcher, and unified Hub service).",
-  "type": "module",
-  "main": "../../dist/packages/agent-adapters/src/index.js",
-  "types": "../../dist/packages/agent-adapters/src/index.d.ts",
-  "license": "MIT"
-}

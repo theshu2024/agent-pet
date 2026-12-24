@@ -22,7 +22,7 @@ import {
   matchRunningAgentsFromProcessList,
   translateHookToSignal,
   uninstallProviderHooks,
-} from '../packages/agent-adapters/src/index.js';
+} from '../packages/agent-collector/src/index.js';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

@@ -1,0 +1,9 @@
+{
+  "name": "@agent-pet/agent-bus",
+  "version": "0.3.0",
+  "description": "Lightweight local HTTP + one-to-many SSE message bus computing authoritative AgentSnapshot via @agent-pet/agent-state.",
+  "type": "module",
+  "main": "../../dist/packages/agent-bus/src/index.js",
+  "types": "../../dist/packages/agent-bus/src/index.d.ts",
+  "license": "MIT"
+}

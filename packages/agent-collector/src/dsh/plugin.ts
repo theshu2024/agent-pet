@@ -1,12 +1,14 @@
 import {
-  AgentStateHubServer,
   AgentStateRegistry,
-  DEFAULT_HUB_HOST,
-  DEFAULT_HUB_PORT,
-  postSignal,
-  probeHub,
   type RawAgentSignal,
 } from '../../../agent-state/src/index.js';
+import {
+  AgentBusServer,
+  DEFAULT_BUS_HOST,
+  DEFAULT_BUS_PORT,
+  postSignal,
+  probeBus,
+} from '../../../agent-bus/src/index.js';
 import {
   DesktopPetBridge,
   PetConsumer,
@@ -65,8 +67,8 @@ export function apply(
   if (config.enabled === false) return;
 
   const logger = resolveLogger(ctx);
-  const hubHost = config.hubHost ?? DEFAULT_HUB_HOST;
-  const hubPort = config.hubPort ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
+  const hubHost = config.hubHost ?? DEFAULT_BUS_HOST;
+  const hubPort = config.hubPort ?? Number(process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
   const enableHub = config.enableHub !== false;
 
   const registry = new AgentStateRegistry({
@@ -101,7 +103,7 @@ export function apply(
     },
   });
 
-  let hubServer: AgentStateHubServer | null = null;
+  let busServer: AgentBusServer | null = null;
   let mode: 'probing' | 'adapter' | 'embedded' = enableHub ? 'probing' : 'embedded';
   let disposed = false;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -122,9 +124,9 @@ export function apply(
   const enterAdapterMode = (): void => {
     if (disposed) return;
     mode = 'adapter';
-    hubServer = null;
+    busServer = null;
     logger.info?.(
-      `[agent-pet] DSH adapter connected to @agent-pet/agent-state Hub on http://${hubHost}:${hubPort}`,
+      `[agent-pet] DSH collector connected to @agent-pet/agent-bus on http://${hubHost}:${hubPort}`,
     );
     postToService({ event: 'register' });
     for (const sig of bufferedSignals.splice(0)) {
@@ -152,7 +154,7 @@ export function apply(
     if (started) {
       logger.info?.(
         withHub
-          ? `[agent-pet] Embedded Hub + Desk Kitty active (${process.platform}, http://${hubHost}:${hubPort})`
+          ? `[agent-pet] Embedded Bus + Desk Kitty active (${process.platform}, http://${hubHost}:${hubPort})`
           : `[agent-pet] Desk Kitty is awake (${process.platform})!`,
       );
     }
@@ -161,23 +163,23 @@ export function apply(
   if (!enableHub) {
     enterEmbeddedMode(false);
   } else {
-    void probeHub({ host: hubHost, port: hubPort, timeoutMs: 200 }).then(async (probe) => {
+    void probeBus({ host: hubHost, port: hubPort, timeoutMs: 200 }).then(async (probe) => {
       if (disposed) return;
       if (probe.running) {
         enterAdapterMode();
         return;
       }
 
-      hubServer = new AgentStateHubServer(registry, {
+      busServer = new AgentBusServer(registry, {
         host: hubHost,
         port: hubPort,
         onCommand: (cmd) => {
           if (cmd?.kind === 'pet') consumer.pet();
         },
       });
-      const res = await hubServer.start();
+      const res = await busServer.start();
       if (disposed) {
-        void hubServer?.stop();
+        void busServer?.stop();
         return;
       }
       if (res.ok) {
@@ -185,8 +187,8 @@ export function apply(
       } else if (res.code === 'EADDRINUSE') {
         enterAdapterMode();
       } else {
-        logger.debug?.(`[agent-pet] Hub listen skipped (${res.reason}); running local consumer only.`);
-        hubServer = null;
+        logger.debug?.(`[agent-pet] Bus listen skipped (${res.reason}); running local consumer only.`);
+        busServer = null;
         enterEmbeddedMode(false);
       }
     });
@@ -259,7 +261,7 @@ export function apply(
         { host: hubHost, port: hubPort, timeoutMs: 250 },
       );
     }
-    void hubServer?.stop();
+    void busServer?.stop();
     consumer.dispose();
     registry.dispose();
   });

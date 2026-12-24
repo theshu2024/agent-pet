@@ -2,35 +2,37 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-A high-performance, cross-platform (**macOS + Windows**) **3-Layer Monorepo** cleanly separating:
-1. **`@agent-pet/agent-state`** (`packages/agent-state`) — **State Core Layer**: UI-agnostic canonical state machine (9 phases + granular activities), lease-based multi-agent registry, and local HTTP + SSE Hub (`127.0.0.1:47291`).
-2. **`@agent-pet/agent-adapters`** (`packages/agent-adapters`) — **Adapter & Dispatch Layer**: Listeners, protocol translators, hook installers, GUI lifecycle watcher (WorkBuddy / Cursor), DeepSeek Harness Cordis plugin, and unified middle-layer `service`.
-3. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — **Presentation Consumer Layer**: Independent floating **Cozy Desk Kitten** presenter subscribing to Hub SSE, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`** (auto-hides at 0% CPU when no agent is open!).
+A high-performance, cross-platform (**macOS + Windows**) **4-Layer Monorepo** cleanly separating:
+1. **`@agent-pet/agent-state`** (`packages/agent-state`) — **Pure State Adapter Library**: Zero-I/O, zero-network canonical state machine (9 phases + granular activities) and lease-based in-memory multi-agent registry.
+2. **`@agent-pet/agent-bus`** (`packages/agent-bus`) — **Local Message Bus**: Lightweight HTTP + one-to-many SSE broker (`127.0.0.1:47291`) that runs `@agent-pet/agent-state` once for all concurrent consumers and fans out canonical snapshots (`/v1/stream`) plus raw signals (`/v1/raw-stream`).
+3. **`@agent-pet/agent-collector`** (`packages/agent-collector`) — **Collector Layer**: Agent-specific listeners & signal translators (DeepSeek Harness Cordis plugin, WorkBuddy / Codex / Claude Code / Cursor hooks, GUI process watcher, and unified background `service`).
+4. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — **Presentation Consumer Layer**: Independent floating **Cozy Desk Kitten** consumer subscribing to Bus SSE, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`** (auto-hides at 0% CPU when no agent is open!).
 
 ---
 
-## 🏗️ 3-Layer Monorepo Architecture
+## 🏗️ 4-Layer Monorepo Architecture
 
 ```text
+                       ┌──────────────────────────────────────────┐
+                       │ packages/agent-state (Pure State Library) │
+                       │ • Zero I/O, zero network, pure in-memory  │
+                       │ • CASM v1 + StateMachine + Lease Registry │
+                       └────────────────────▲─────────────────────┘
+                                            │ (called as pure library)
 [DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
-                             │
-                             ▼
-      packages/agent-adapters (@agent-pet/agent-adapters)
-        • dsh/        — DeepSeek Harness Cordis Plugin + normalizer
-        • hooks/      — WorkBuddy / Codex / Claude / Cursor hooks & setup
-        • lifecycle/  — GUI app open/quit watcher + macOS LaunchAgent
-        • service.ts  — Unified middle-layer Hub & presenter orchestrator
-                             │  Normalized RawAgentSignal
-                             ▼
-        packages/agent-state (@agent-pet/agent-state)
-          • 9 Canonical Phases + Granular Activities (zero UI / agent coupling)
-          • Anti-flicker pacing, approval preemption, heartbeat lease expiry
-          • Local HTTP + One-to-Many SSE Hub (http://127.0.0.1:47291/v1/stream)
-                    │                         │
-          (Consume via SSE)         (Consume via SSE)
-                    ▼                         ▼
-     packages/pet-consumer          Any Other Consumer!
-   (Floating Desk Kitten: macOS/Win) (Notifications, Menu Bar, CLI stream, Hardware)
+        │                               ┌───┴────────────────────────────┐
+        ▼                               │ packages/agent-bus (Local Bus)  │
+┌─────────────────────────────┐  POST   │ • Single port (127.0.0.1:47291) │
+│ packages/agent-collector     │ ──────▶ │ • Authoritative state reduction │
+│ • dsh / hooks / lifecycle   │         │ • SSE /v1/stream + /raw-stream  │
+└─────────────────────────────┘         └───┬──────────────┬─────────────┘
+                                            │ SSE          │ SSE
+                                            ▼              ▼
+                               packages/pet-consumer   Concurrent Consumers
+                             (Floating Desk Kitten)   (Menu Bar, Notify, Hardware)
+                                        │
+                                        ▼
+                             Native Pet App (Swift / WPF)
 ```
 
 See [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md) for the full design.

@@ -2,35 +2,37 @@
 
 [English](./README.md) | 简体中文
 
-一个高性能、跨平台（**macOS + Windows**）的 **三层解耦 Monorepo** 项目：
-1. **`@agent-pet/agent-state`**（`packages/agent-state`）—— **状态统一核心层**：UI 无关、Agent 无关的标准状态机（9 个标准阶段 + 细粒度活动）、带心跳租约的多 Agent 注册表，以及本地 HTTP + SSE Hub（`127.0.0.1:47291`）。
-2. **`@agent-pet/agent-adapters`**（`packages/agent-adapters`）—— **适配与分发中间层**：负责所有不同形态 Agent 的监听与协议翻译（DeepSeek Harness Cordis 插件、WorkBuddy / Codex / Claude Code / Cursor Hooks 与配置注入、GUI 客户端启停监听）以及统一常驻 `service` 编排。
-3. **`@agent-pet/pet-consumer`**（`packages/pet-consumer`）—— **表现消费层**：完全独立的桌面浮层**工位小猫**消费者进程，通过 SSE 订阅 Hub 快照，采用 **macOS Swift（`AppKit + SwiftUI`）** 与 **Windows `.NET 8 WPF`** 原生 60fps 渲染（无在线 Agent 时自动隐藏，0% CPU 待机）。
+一个高性能、跨平台（**macOS + Windows**）的 **四层解耦 Monorepo** 项目：
+1. **`@agent-pet/agent-state`**（`packages/agent-state`）—— **纯状态转换库**：零 I/O、零网络、纯内存的通用状态适配器（9 个标准阶段 + 细粒度活动 + 带心跳租约的多 Agent 注册表）。
+2. **`@agent-pet/agent-bus`**（`packages/agent-bus`）—— **轻量本地消息总线**：唯一常驻本地 HTTP + 一对多 SSE 总线（`127.0.0.1:47291`），统一调用 `agent-state` 算出权威状态并向多个并发消费者扇出 `/v1/stream`（及原始流 `/v1/raw-stream`）。
+3. **`@agent-pet/agent-collector`**（`packages/agent-collector`）—— **信号采集层**：抹平不同 Agent 的采集方式差异（DeepSeek Harness Cordis 插件、WorkBuddy / Codex / Claude Code / Cursor Hooks 与一键接入、GUI 客户端启停监听）以及常驻 `service` 编排。
+4. **`@agent-pet/pet-consumer`**（`packages/pet-consumer`）—— **表现消费层**：众多并发消费者之一，通过 Bus SSE 订阅标准快照并驱动原生 **macOS Swift（`AppKit + SwiftUI`）** / **Windows `.NET 8 WPF`** 浮层宠物进程（无在线 Agent 时自动隐藏，0% CPU 待机）。
 
 ---
 
-## 🏗️ 三层解耦 Monorepo 架构
+## 🏗️ 四层解耦 Monorepo 架构
 
 ```text
+                       ┌──────────────────────────────────────────┐
+                       │ packages/agent-state（纯状态转换库·无I/O）│
+                       │ • 零网络、零端口、纯内存                   │
+                       │ • CASM v1 + 状态机 + 租约注册表            │
+                       └────────────────────▲─────────────────────┘
+                                            │（作为纯库被调用）
 [DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
-                             │
-                             ▼
-      packages/agent-adapters (@agent-pet/agent-adapters)
-        • dsh/        — DeepSeek Harness Cordis 插件与事件归一化
-        • hooks/      — WorkBuddy / Codex / Claude / Cursor Hooks 与一键接入
-        • lifecycle/  — GUI 客户端打开/退出监听 + macOS LaunchAgent 管理
-        • service.ts  — 统一中间层中枢服务编排（Hub + 监听 + 表现层守护）
-                             │  标准信号 RawAgentSignal
-                             ▼
-        packages/agent-state (@agent-pet/agent-state)
-          • 9 个标准阶段 + 细粒度活动（零 UI / 具体 Agent 耦合）
-          • 防抖防闪烁、授权审批抢占、心跳租约自动摘除
-          • 本地 HTTP + 一对多 SSE Hub (http://127.0.0.1:47291/v1/stream)
-                    │                         │
-           (通过 SSE 订阅)             (通过 SSE 订阅)
-                    ▼                         ▼
-     packages/pet-consumer              任意其他消费者！
-   (独立工位小猫浮层：macOS / Win)   (系统通知、菜单栏、CLI 状态流、硬件外设)
+        │                               ┌───┴────────────────────────────┐
+        ▼                               │ packages/agent-bus（本地总线）   │
+┌─────────────────────────────┐  POST   │ • 唯一常驻端口 (127.0.0.1:47291) │
+│ packages/agent-collector     │ ──────▶ │ • 调 state 算唯一权威快照       │
+│ • dsh / hooks / lifecycle   │         │ • SSE /v1/stream + /raw-stream  │
+└─────────────────────────────┘         └───┬──────────────┬─────────────┘
+                                            │ SSE          │ SSE
+                                            ▼              ▼
+                               packages/pet-consumer    其他并发消费者
+                              （独立工位小猫消费层）     （菜单栏/通知/硬件屏）
+                                        │
+                                        ▼
+                             原生 Pet 进程 (Swift / WPF)
 ```
 
 完整架构设计请参考 [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md)。

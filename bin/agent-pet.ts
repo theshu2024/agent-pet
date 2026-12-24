@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { AgentStateRegistry } from '../packages/agent-state/src/index.js';
 import {
-  AgentStateClient,
-  AgentStateHubServer,
-  AgentStateRegistry,
-  DEFAULT_HUB_HOST,
-  DEFAULT_HUB_PORT,
-  probeHub,
-} from '../packages/agent-state/src/index.js';
+  AgentBusClient,
+  AgentBusServer,
+  DEFAULT_BUS_HOST,
+  DEFAULT_BUS_PORT,
+  probeBus,
+} from '../packages/agent-bus/src/index.js';
 import {
   WATCHED_GUI_APPS,
   detectInstalledProviders,
@@ -20,7 +20,7 @@ import {
   translateHookToSignal,
   uninstallCompanionDaemon,
   uninstallProviderHooks,
-} from '../packages/agent-adapters/src/index.js';
+} from '../packages/agent-collector/src/index.js';
 import {
   DesktopPetBridge,
   PetConsumer,
@@ -39,21 +39,22 @@ function getFlag(name: string): string | undefined {
 
 function printHelp(): void {
   console.log(`
-agent-pet — 3-Layer Monorepo:
-  1. @agent-pet/agent-state    (Canonical state engine + Hub/SSE)
-  2. @agent-pet/agent-adapters (DSH plugin, WorkBuddy/Codex/Claude/Cursor hooks, GUI watcher & Service)
-  3. @agent-pet/pet-consumer   (Cozy Desk Kitten floating presenter: macOS Swift + Windows WPF)
+agent-pet — 4-Layer Monorepo:
+  1. @agent-pet/agent-state     (Pure zero-I/O canonical state adapter & registry)
+  2. @agent-pet/agent-bus       (Lightweight local HTTP + one-to-many SSE bus)
+  3. @agent-pet/agent-collector (DSH plugin, WorkBuddy/Codex/Claude/Cursor hooks & GUI watcher)
+  4. @agent-pet/pet-consumer    (Cozy Desk Kitten floating consumer: macOS Swift + Windows WPF)
 
 Usage:
   agent-pet service [install|uninstall|status]
-                                Run/install unified middle-layer service (Hub + GUI Adapters + Pet Presenter)
-  agent-pet pet                 Run standalone Presentation Layer floating pet (subscribes to Hub SSE)
-  agent-pet hub                 Start standalone Agent State Hub (HTTP + SSE /v1/stream) + Desk Kitty
+                                Run/install unified Bus + Collector service & supervise Pet presenter
+  agent-pet pet                 Run standalone Pet consumer process (subscribes to Bus SSE)
+  agent-pet hub                 Start standalone Bus + Desk Kitty directly
   agent-pet stream              Subscribe to live canonical AgentSnapshot SSE stream in your terminal
   agent-pet setup               Auto-detect installed Agents & show hook connection status
   agent-pet connect <agent>     One-click inject hooks (workbuddy | codex | claude-code | cursor)
   agent-pet disconnect <agent>  Cleanly remove managed hooks without touching user hooks
-  agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Hub
+  agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Bus
   agent-pet build               Compile native macOS (Swift) or Windows (WPF) desktop pet binary
   agent-pet demo                Replay single-pet full action showcase (incl. waiting_approval)
   agent-pet demo-multi          Replay multi-pet same-anchor studio formation (1 -> 2 -> 3品字型 -> 4田字型)
@@ -88,8 +89,8 @@ async function runBuild(): Promise<void> {
 }
 
 async function runHub(): Promise<void> {
-  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
-  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
   const headless = args.includes('--headless');
   const primaryAgent = getFlag('--primary');
   const noDefaultAgent = args.includes('--no-default-agent');
@@ -102,7 +103,7 @@ async function runHub(): Promise<void> {
     registry.ensureAgent('deepseek-harness', { sticky: true });
   }
 
-  let server: AgentStateHubServer | null = null;
+  let server: AgentBusServer | null = null;
   let consumer: PetConsumer | null = null;
   let shuttingDown = false;
 
@@ -139,7 +140,7 @@ async function runHub(): Promise<void> {
         },
       }).attachRegistry(registry);
 
-  server = new AgentStateHubServer(registry, {
+  server = new AgentBusServer(registry, {
     host,
     port,
     onCommand: (cmd) => {
@@ -149,30 +150,31 @@ async function runHub(): Promise<void> {
 
   const started = await server.start();
   if (!started.ok) {
-    console.error(`[agent-pet] Failed to start Hub on ${host}:${port}: ${started.reason}`);
+    console.error(`[agent-pet] Failed to start Bus on ${host}:${port}: ${started.reason}`);
     process.exitCode = 1;
     return;
   }
 
   if (consumer && !consumer.start()) {
-    console.warn('[agent-pet] Running headless Hub (native renderer unavailable on this OS).');
+    console.warn('[agent-pet] Running headless Bus (native renderer unavailable on this OS).');
   }
 
-  console.log(`[agent-pet] @agent-pet/agent-state Hub listening on http://${host}:${started.port}`);
-  console.log(`[agent-pet]   POST /v1/signals   — ingest agent signals`);
-  console.log(`[agent-pet]   GET  /v1/stream    — subscribe to canonical AgentSnapshot SSE stream`);
-  console.log(`[agent-pet]   GET  /v1/snapshot  — fetch current snapshot JSON`);
+  console.log(`[agent-pet] @agent-pet/agent-bus listening on http://${host}:${started.port}`);
+  console.log(`[agent-pet]   POST /v1/signals    — ingest raw agent signals`);
+  console.log(`[agent-pet]   GET  /v1/stream     — subscribe to canonical AgentSnapshot SSE stream`);
+  console.log(`[agent-pet]   GET  /v1/raw-stream — subscribe to raw signal SSE stream`);
+  console.log(`[agent-pet]   GET  /v1/snapshot   — fetch current snapshot JSON`);
 
   process.on('SIGINT', () => void cleanup());
   process.on('SIGTERM', () => void cleanup());
 }
 
 function runStream(): void {
-  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
-  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
 
-  console.log(`[agent-state] Subscribing to SSE stream at http://${host}:${port}/v1/stream ...`);
-  const client = new AgentStateClient({ host, port });
+  console.log(`[agent-bus] Subscribing to SSE stream at http://${host}:${port}/v1/stream ...`);
+  const client = new AgentBusClient({ host, port });
   client.onSnapshot((snap) => {
     const summary = snap.agents
       .map((a) => `${a.shortBadge}(${a.agentId}): ${a.phase}${a.activity ? `/${a.activity}` : ''}`)
@@ -193,8 +195,8 @@ async function runEmit(): Promise<void> {
   const source = getFlag('--source') || 'custom';
   const eventHint = getFlag('--event');
   const toolHint = getFlag('--tool');
-  const host = getFlag('--host') || DEFAULT_HUB_HOST;
-  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
   const autoStart = !args.includes('--no-autostart') && process.env.AGENT_PET_NO_AUTOSTART !== '1';
   const headless = args.includes('--headless');
 
@@ -241,12 +243,12 @@ async function runEmit(): Promise<void> {
 }
 
 function runPet(): void {
-  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
-  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
   const startHidden = !args.includes('--visible');
 
   let shuttingDown = false;
-  const client = new AgentStateClient({ host, port, reconnectMs: 1200 });
+  const client = new AgentBusClient({ host, port, reconnectMs: 1200 });
   const consumer = new PetConsumer({
     showBubble: true,
     alwaysShowBadge: !args.includes('--hide-badge'),
@@ -292,7 +294,7 @@ async function runService(): Promise<void> {
       return;
     }
     console.log(`[agent-pet] Service installed & started (${res.plistPath})`);
-    console.log('[agent-pet] Hub + Adapters + Floating Pet Presenter are now active automatically.');
+    console.log('[agent-pet] Bus + Collectors + Floating Pet Presenter are now active automatically.');
     return;
   }
 
@@ -309,16 +311,16 @@ async function runService(): Promise<void> {
 
   if (sub === 'status') {
     const installed = isCompanionDaemonInstalled();
-    const probe = await probeHub();
+    const probe = await probeBus();
     console.log(`[agent-pet] Service LaunchAgent: ${installed ? 'INSTALLED' : 'not installed'}`);
     console.log(
-      `[agent-pet] Hub (127.0.0.1:${probe.port}): ${probe.running ? `RUNNING (${probe.activeAgents ?? 0} active agents)` : 'stopped'}`,
+      `[agent-pet] Bus (127.0.0.1:${probe.port}): ${probe.running ? `RUNNING (${probe.activeAgents ?? 0} active agents)` : 'stopped'}`,
     );
     return;
   }
 
-  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
-  const host = getFlag('--host') || DEFAULT_HUB_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
   const headless = args.includes('--headless');
   const intervalMs = Math.max(500, Number(getFlag('--interval') || 1500));
   const explicitWatch = getFlag('--watch')
@@ -336,7 +338,7 @@ async function runService(): Promise<void> {
   });
 
   if (!started.ok) {
-    console.error(`[agent-pet service] Failed to bind Hub on ${host}:${port}: ${started.reason}`);
+    console.error(`[agent-pet service] Failed to bind Bus on ${host}:${port}: ${started.reason}`);
     process.exitCode = 1;
     return;
   }
@@ -351,7 +353,7 @@ async function runService(): Promise<void> {
 
 function runSetup(): void {
   const providers = detectInstalledProviders();
-  console.log('\n@agent-pet/agent-adapters — Local Agent Discovery\n');
+  console.log('\n@agent-pet/agent-collector — Local Agent Discovery\n');
   for (const p of providers) {
     const installedMark = p.detected ? 'detected' : 'not found';
     const connMark = p.connected ? 'CONNECTED' : p.mode === 'cordis-plugin' ? 'plugin' : 'not connected';

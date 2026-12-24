@@ -1,7 +1,7 @@
 {
   "name": "agent-pet",
   "version": "0.3.0",
-  "description": "3-layer monorepo: @agent-pet/agent-state (canonical state engine & Hub), @agent-pet/agent-adapters (multi-agent listeners & service), and @agent-pet/pet-consumer (macOS + Windows Cozy Desk Kitten).",
+  "description": "4-layer monorepo: @agent-pet/agent-state (pure state adapter), @agent-pet/agent-bus (local HTTP/SSE bus), @agent-pet/agent-collector (multi-agent collectors), and @agent-pet/pet-consumer (macOS + Windows Cozy Desk Kitten).",
   "type": "module",
   "workspaces": [
     "packages/*"

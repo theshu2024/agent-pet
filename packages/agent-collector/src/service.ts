@@ -3,14 +3,16 @@ import { closeSync, openSync, statSync, unlinkSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  AgentStateHubServer,
   AgentStateRegistry,
-  DEFAULT_HUB_HOST,
-  DEFAULT_HUB_PORT,
-  postSignal,
-  probeHub,
   type RawAgentSignal,
 } from '../../agent-state/src/index.js';
+import {
+  AgentBusServer,
+  DEFAULT_BUS_HOST,
+  DEFAULT_BUS_PORT,
+  postSignal,
+  probeBus,
+} from '../../agent-bus/src/index.js';
 import { DEFAULT_CLI_PATH, detectInstalledProviders } from './hooks/setup.js';
 import { WATCHED_GUI_APPS, scanRunningGuiAgents } from './lifecycle/watcher.js';
 
@@ -79,8 +81,8 @@ export async function dispatchHookSignal(
   signal: RawAgentSignal,
   options: DispatchHookSignalOptions = {},
 ): Promise<boolean> {
-  const host = options.host ?? DEFAULT_HUB_HOST;
-  const port = options.port ?? DEFAULT_HUB_PORT;
+  const host = options.host ?? DEFAULT_BUS_HOST;
+  const port = options.port ?? DEFAULT_BUS_PORT;
   const autoStart = options.autoStart !== false;
   const cliPath = options.cliPath ?? DEFAULT_CLI_PATH;
 
@@ -117,7 +119,7 @@ export async function dispatchHookSignal(
     const deadline = Date.now() + 2500;
     while (Date.now() < deadline) {
       await sleep(80);
-      const probe = await probeHub({ host, port, timeoutMs: 150 });
+      const probe = await probeBus({ host, port, timeoutMs: 150 });
       if (probe.running) {
         return await postSignal(signal, { host, port, timeoutMs: 250 });
       }
@@ -145,22 +147,22 @@ export interface MiddleLayerServiceOptions {
 
 export interface RunningMiddleLayerService {
   registry: AgentStateRegistry;
-  server: AgentStateHubServer;
+  server: AgentBusServer;
   port: number;
   stop: () => Promise<void>;
 }
 
 /**
- * Unified Middle-Layer Service:
- * Exclusively hosts the canonical AgentStateHubServer (`127.0.0.1:47291`),
- * runs local GUI Agent Lifecycle Adapters (WorkBuddy / Cursor),
- * and supervises the independent Layer 3 Presentation Process (`agent-pet pet`).
+ * Unified Bus + Collector Service:
+ * Hosts the single canonical AgentBusServer (`127.0.0.1:47291`) backed by pure
+ * `@agent-pet/agent-state`, runs local GUI Agent Collectors (WorkBuddy / Cursor),
+ * and supervises the independent Pet Consumer presenter (`agent-pet pet`).
  */
 export async function startMiddleLayerService(
   options: MiddleLayerServiceOptions = {},
 ): Promise<{ ok: true; service: RunningMiddleLayerService } | { ok: false; reason: string }> {
-  const host = options.host ?? DEFAULT_HUB_HOST;
-  const port = options.port ?? DEFAULT_HUB_PORT;
+  const host = options.host ?? DEFAULT_BUS_HOST;
+  const port = options.port ?? DEFAULT_BUS_PORT;
   const headless = Boolean(options.headless);
   const intervalMs = Math.max(500, options.intervalMs ?? 1500);
   const explicitWatch = options.explicitWatch;
@@ -170,7 +172,7 @@ export async function startMiddleLayerService(
   const GUI_HEARTBEAT_MS = 5_000;
 
   const registry = new AgentStateRegistry();
-  const server = new AgentStateHubServer(registry, { host, port });
+  const server = new AgentBusServer(registry, { host, port });
 
   const started = await server.start();
   if (!started.ok) {
@@ -179,7 +181,7 @@ export async function startMiddleLayerService(
   }
 
   const boundPort = started.port ?? port;
-  console.log(`[agent-pet service] Canonical Hub listening on http://${host}:${boundPort} (SSE: /v1/stream)`);
+  console.log(`[agent-pet service] Agent Bus listening on http://${host}:${boundPort} (SSE: /v1/stream, /v1/raw-stream)`);
 
   let petChild: ChildProcess | null = null;
   let petDismissed = false;

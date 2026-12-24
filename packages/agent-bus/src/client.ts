@@ -5,16 +5,16 @@ import {
   PROTOCOL_VERSION,
   type AgentSnapshot,
   type RawAgentSignal,
-} from './types.js';
+} from '../../agent-state/src/index.js';
 
-export interface HubEndpointOptions {
+export interface BusEndpointOptions {
   host?: string;
   port?: number;
   timeoutMs?: number;
 }
 
-export function probeHub(
-  options: HubEndpointOptions = {},
+export function probeBus(
+  options: BusEndpointOptions = {},
 ): Promise<{ running: boolean; port: number; activeAgents?: number }> {
   const host = options.host ?? DEFAULT_HUB_HOST;
   const port = options.port ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
@@ -34,7 +34,10 @@ export function probeHub(
           };
           resolve({
             running: Boolean(
-              body?.ok && (body?.service === 'agent-state-hub' || body?.service === 'agent-pet-hub'),
+              body?.ok &&
+                (body?.service === 'agent-bus' ||
+                  body?.service === 'agent-state-hub' ||
+                  body?.service === 'agent-pet-hub'),
             ),
             port,
             activeAgents: body?.activeAgents ?? body?.activePets ?? 0,
@@ -55,7 +58,7 @@ export function probeHub(
   });
 }
 
-export function postSignal(signal: RawAgentSignal, options: HubEndpointOptions = {}): Promise<boolean> {
+export function postSignal(signal: RawAgentSignal, options: BusEndpointOptions = {}): Promise<boolean> {
   const host = options.host ?? DEFAULT_HUB_HOST;
   const port = options.port ?? Number(process.env.AGENT_PET_PORT || DEFAULT_HUB_PORT);
   const timeoutMs = options.timeoutMs ?? 120;
@@ -98,7 +101,7 @@ export function postSignal(signal: RawAgentSignal, options: HubEndpointOptions =
   });
 }
 
-export class AgentStateClient {
+export class AgentBusClient {
   private readonly host: string;
   private readonly port: number;
   private readonly reconnectMs: number;
@@ -208,3 +211,8 @@ export class AgentStateClient {
     this._reconnectTimer.unref?.();
   }
 }
+
+/** @deprecated Aliases kept for backward compatibility. */
+export const AgentStateClient = AgentBusClient;
+export const probeHub = probeBus;
+export type HubEndpointOptions = BusEndpointOptions;

@@ -1,21 +1,35 @@
 import http, { type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AgentStateRegistry } from './registry.js';
-import { DEFAULT_HUB_HOST, DEFAULT_HUB_PORT, PROTOCOL_VERSION, type RawAgentSignal } from './types.js';
+import {
+  AgentStateRegistry,
+  DEFAULT_HUB_HOST,
+  DEFAULT_HUB_PORT,
+  PROTOCOL_VERSION,
+  type RawAgentSignal,
+} from '../../agent-state/src/index.js';
 
-export interface AgentStateHubOptions {
+export const DEFAULT_BUS_HOST = DEFAULT_HUB_HOST;
+export const DEFAULT_BUS_PORT = DEFAULT_HUB_PORT;
+
+export interface AgentBusServerOptions {
   host?: string;
   port?: number;
   onCommand?: (cmd: Record<string, unknown>) => void;
 }
 
-export interface HubStartResult {
+export interface BusStartResult {
   ok: boolean;
   port?: number;
   code?: string;
   reason?: string;
 }
 
-export class AgentStateHubServer {
+/**
+ * Lightweight local HTTP + one-to-many SSE bus.
+ * Receives raw signals from any number of collectors, delegates state normalization
+ * to the pure `@agent-pet/agent-state` registry, and fans out canonical snapshots
+ * (`/v1/stream`) and optional raw signals (`/v1/raw-stream`) to concurrent consumers.
+ */
+export class AgentBusServer {
   private readonly registry: AgentStateRegistry;
   private readonly host: string;
   private readonly port: number;
@@ -23,22 +37,23 @@ export class AgentStateHubServer {
   private server: Server | null = null;
   public actualPort: number | null = null;
   private readonly sseClients = new Set<ServerResponse>();
+  private readonly rawSseClients = new Set<ServerResponse>();
   private _unsubscribe: (() => void) | null = null;
 
-  constructor(registry: AgentStateRegistry, options: AgentStateHubOptions = {}) {
+  constructor(registry: AgentStateRegistry, options: AgentBusServerOptions = {}) {
     this.registry = registry;
-    this.host = options.host ?? DEFAULT_HUB_HOST;
-    this.port = options.port ?? DEFAULT_HUB_PORT;
+    this.host = options.host ?? DEFAULT_BUS_HOST;
+    this.port = options.port ?? DEFAULT_BUS_PORT;
     this.onCommand = options.onCommand;
   }
 
-  async start(): Promise<HubStartResult> {
+  async start(): Promise<BusStartResult> {
     if (this.server) {
       return { ok: true, port: this.actualPort ?? this.port };
     }
 
     this._unsubscribe = this.registry.subscribe((snapshot) => {
-      this._pushSse('snapshot', snapshot);
+      this._pushSse(this.sseClients, 'snapshot', snapshot);
     });
 
     return new Promise((resolve) => {
@@ -68,14 +83,16 @@ export class AgentStateHubServer {
   async stop(): Promise<void> {
     this._unsubscribe?.();
     this._unsubscribe = null;
-    for (const res of this.sseClients) {
-      try {
-        res.end();
-      } catch {
-        // ignore
+    for (const group of [this.sseClients, this.rawSseClients]) {
+      for (const res of group) {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
       }
+      group.clear();
     }
-    this.sseClients.clear();
 
     const srv = this.server;
     this.server = null;
@@ -84,14 +101,14 @@ export class AgentStateHubServer {
     await new Promise<void>((resolve) => srv.close(() => resolve()));
   }
 
-  private _pushSse(eventName: string, payload: unknown): void {
-    if (this.sseClients.size === 0) return;
+  private _pushSse(clients: Set<ServerResponse>, eventName: string, payload: unknown): void {
+    if (clients.size === 0) return;
     const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
-    for (const res of this.sseClients) {
+    for (const res of clients) {
       try {
         res.write(frame);
       } catch {
-        this.sseClients.delete(res);
+        clients.delete(res);
       }
     }
   }
@@ -113,6 +130,20 @@ export class AgentStateHubServer {
       return;
     }
 
+    if (req.method === 'GET' && url === '/v1/raw-stream') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      res.write(': connected\n\n');
+      this.rawSseClients.add(res);
+      req.on('close', () => {
+        this.rawSseClients.delete(res);
+      });
+      return;
+    }
+
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
     if (req.method === 'GET' && url === '/health') {
@@ -121,11 +152,12 @@ export class AgentStateHubServer {
       res.end(
         JSON.stringify({
           ok: true,
-          service: 'agent-state-hub',
+          service: 'agent-bus',
           v: PROTOCOL_VERSION,
           port: this.actualPort ?? this.port,
           activeAgents: snap.agents.length,
           streamSubscribers: this.sseClients.size,
+          rawSubscribers: this.rawSseClients.size,
         }),
       );
       return;
@@ -144,7 +176,7 @@ export class AgentStateHubServer {
             ? (body as Record<string, unknown>)
             : { kind: 'pet' };
         this.onCommand?.(cmd);
-        this._pushSse('command', cmd);
+        this._pushSse(this.sseClients, 'command', cmd);
         res.writeHead(200);
         res.end(JSON.stringify({ ok: true }));
       });
@@ -160,6 +192,7 @@ export class AgentStateHubServer {
         }
         const list = (Array.isArray(parsed) ? parsed : [parsed]) as RawAgentSignal[];
         for (const item of list) {
+          this._pushSse(this.rawSseClients, 'signal', item);
           this.registry.ingest(item);
         }
         res.writeHead(202);
@@ -190,3 +223,8 @@ export class AgentStateHubServer {
     });
   }
 }
+
+/** @deprecated Alias kept for backward compatibility; use `AgentBusServer`. */
+export const AgentStateHubServer = AgentBusServer;
+export type AgentStateHubOptions = AgentBusServerOptions;
+export type HubStartResult = BusStartResult;

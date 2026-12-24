@@ -1,7 +1,7 @@
 {
   "name": "@agent-pet/agent-state",
   "version": "0.3.0",
-  "description": "UI-agnostic universal local AI Agent canonical state machine, registry, and SSE/HTTP Hub.",
+  "description": "Pure zero-I/O canonical AI Agent state adapter: protocol types, state machine, and in-memory multi-agent registry.",
   "type": "module",
   "main": "../../dist/packages/agent-state/src/index.js",
   "types": "../../dist/packages/agent-state/src/index.d.ts",

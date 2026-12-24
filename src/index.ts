@@ -3,9 +3,8 @@ import {
   dshPluginName as name,
   type AgentPetConfig,
   type CordisContextLike,
-} from '../packages/agent-adapters/src/index.js';
+} from '../packages/agent-collector/src/index.js';
 import {
-  AgentStateHubServer,
   AgentStateRegistry,
   type AgentActivity,
   type AgentCapabilities,
@@ -13,6 +12,11 @@ import {
   type AgentSnapshot,
   type CanonicalAgentState,
 } from '../packages/agent-state/src/index.js';
+import {
+  AgentBusClient,
+  AgentBusServer,
+  AgentStateHubServer,
+} from '../packages/agent-bus/src/index.js';
 import {
   DEFAULT_PET_CAPTIONS,
   DesktopPetBridge,
@@ -24,6 +28,8 @@ export {
   name,
   apply,
   AgentStateRegistry,
+  AgentBusServer,
+  AgentBusClient,
   AgentStateHubServer,
   PetConsumer,
   DesktopPetBridge,
