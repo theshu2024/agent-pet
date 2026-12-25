@@ -31,7 +31,7 @@ describe('@agent-pet/pet-consumer — pure canonical snapshot consumer', () => {
 
     registry.ensureAgent('deepseek-harness', { sticky: true });
     registry.ingest({ agentId: 'deepseek-harness', event: 'thinking' });
-    registry.ingest({ agentId: 'codex', event: 'tool_start', toolName: 'edit_file', callId: 'c1' });
+    registry.ingest({ agentId: 'doubao-work', event: 'tool_start', toolName: 'edit_file', callId: 'c1' });
     registry.ingest({ agentId: 'workbuddy', event: 'approval_requested', approvalId: 'a1', toolName: 'bash' });
 
     const roster = snapshotToPetRoster(registry.getSnapshot(), {
@@ -48,10 +48,10 @@ describe('@agent-pet/pet-consumer — pure canonical snapshot consumer', () => {
     assert.equal(roster.pets[0].slotX, 0);
     assert.ok(roster.pets[0].slotY < 0);
 
-    const cx = roster.pets.find((p) => p.badge === 'CX');
-    if (!cx) throw new Error('Expected CX pet slot');
-    assert.equal(cx.state, 'coding');
-    assert.equal(cx.caption, '写代码中...');
+    const db = roster.pets.find((p) => p.badge === '豆包');
+    if (!db) throw new Error('Expected 豆包 pet slot');
+    assert.equal(db.state, 'coding');
+    assert.equal(db.caption, '写代码中...');
 
     registry.dispose();
   });

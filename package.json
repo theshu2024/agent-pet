@@ -62,11 +62,8 @@
     "dsh-plugin",
     "deepseek-harness",
     "agent-state",
-    "codex",
     "workbuddy",
-    "doubao",
-    "claude-code",
-    "cursor",
+    "doubao-work",
     "desktop-pet",
     "macos",
     "windows"

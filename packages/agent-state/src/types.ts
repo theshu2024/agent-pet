@@ -119,35 +119,7 @@ export const KNOWN_PROVIDERS: Record<string, AgentProviderMeta> = {
     displayName: '豆包工作',
     shortBadge: '豆包',
     brandColor: '#0EA5E9',
-    capabilities: { thinking: true, toolGranularity: false, approval: true, subagent: false },
-  },
-  codex: {
-    id: 'codex',
-    displayName: 'Codex',
-    shortBadge: 'CX',
-    brandColor: '#10B981',
-    capabilities: { thinking: true, toolGranularity: true, approval: true, subagent: true },
-  },
-  'claude-code': {
-    id: 'claude-code',
-    displayName: 'Claude Code',
-    shortBadge: 'CC',
-    brandColor: '#F97316',
-    capabilities: { thinking: false, toolGranularity: true, approval: true, subagent: true },
-  },
-  cursor: {
-    id: 'cursor',
-    displayName: 'Cursor',
-    shortBadge: 'CU',
-    brandColor: '#6366F1',
     capabilities: { thinking: false, toolGranularity: true, approval: false, subagent: false },
-  },
-  opencode: {
-    id: 'opencode',
-    displayName: 'OpenCode',
-    shortBadge: 'OC',
-    brandColor: '#EC4899',
-    capabilities: { thinking: true, toolGranularity: true, approval: true, subagent: true },
   },
 };
 

@@ -254,7 +254,7 @@ public partial class MainWindow : Window
                 {
                     new() { Id = "workbuddy", Badge = "WB", ColorHex = "#8B5CF6", State = "waiting_approval", SlotX = 0, SlotY = -40 },
                     new() { Id = "deepseek-harness", Badge = "DS", ColorHex = "#3B82F6", State = "thinking", SlotX = -48, SlotY = 34 },
-                    new() { Id = "codex", Badge = "CX", ColorHex = "#10B981", State = "coding", SlotX = 48, SlotY = 34 },
+                    new() { Id = "doubao-work", Badge = "豆包", ColorHex = "#0EA5E9", State = "searching", SlotX = 48, SlotY = 34 },
                 }
             });
             await Task.Delay(3500, ct);

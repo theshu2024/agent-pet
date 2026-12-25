@@ -48,7 +48,6 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
     assert.equal(dsh.shortBadge, 'DS');
     assert.equal(dsh.capabilities.approval, true);
     assert.equal(resolveProviderMeta('workbuddy').shortBadge, 'WB');
-    assert.equal(resolveProviderMeta('codex').shortBadge, 'CX');
     assert.equal(resolveProviderMeta('doubao-work').shortBadge, '豆包');
   });
 
@@ -70,9 +69,9 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
     assert.equal(fromDshApprovalDecided({ id: 'a1', outcome: 'allowed-once' }).event, 'approval_resolved');
   });
 
-  it('translates Codex, WorkBuddy, Claude Code, and Cursor hooks into canonical signals', () => {
+  it('translates WorkBuddy hooks into canonical signals', () => {
     assert.equal(
-      translateHookToSignal('codex', { hook_event_name: 'PermissionRequest', tool_name: 'bash' })?.event,
+      translateHookToSignal('workbuddy', { hook_event_name: 'PermissionRequest', tool_name: 'bash' })?.event,
       'approval_requested',
     );
     assert.equal(
@@ -88,8 +87,8 @@ describe('@agent-pet/agent-state — canonical model & providers', () => {
       'approval_requested',
     );
     assert.deepEqual(
-      translateHookToSignal('cursor', { hook_event_name: 'beforeShellExecution' }),
-      { agentId: 'cursor', source: 'cursor', event: 'tool_start', toolName: 'bash' },
+      translateHookToSignal('workbuddy', { hook_event_name: 'PreToolUse', tool_name: 'Bash' }),
+      { agentId: 'workbuddy', source: 'workbuddy', event: 'tool_start', toolName: 'Bash' },
     );
   });
 });
@@ -335,7 +334,7 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     }
   });
 
-  it('removes even sticky/last agent on client_exit and matches WorkBuddy/Cursor GUI processes cleanly', () => {
+  it('removes even sticky/last agent on client_exit and matches WorkBuddy/DoubaoWork GUI processes cleanly', () => {
     const registry = new AgentStateRegistry();
     registry.ensureAgent('workbuddy', { sticky: true });
     assert.equal(registry.getSnapshot().agents.length, 1);
@@ -349,11 +348,11 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
       '63301 /Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper (GPU).app/Contents/MacOS/WorkBuddy Helper (GPU) --type=gpu-process',
       '63487 /Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio',
       '63612 /Applications/WorkBuddy.app/Contents/Frameworks/Electron Framework.framework/Helpers/chrome_crashpad_handler',
-      '70100 /Applications/Cursor.app/Contents/MacOS/Cursor',
+      '34402 /Applications/DoubaoWork.app/Contents/MacOS/DoubaoWork',
     ].join('\n');
-    const matched = matchRunningAgentsFromProcessList(macPs, 'darwin', new Set(['workbuddy', 'cursor']));
+    const matched = matchRunningAgentsFromProcessList(macPs, 'darwin', new Set(['workbuddy', 'doubao-work']));
     assert.equal(matched.get('workbuddy'), '63283');
-    assert.equal(matched.get('cursor'), '70100');
+    assert.equal(matched.get('doubao-work'), '34402');
 
     const onlyHelpers = [
       '63487 /Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio',

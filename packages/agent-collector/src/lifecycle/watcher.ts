@@ -33,15 +33,6 @@ export const WATCHED_GUI_APPS: ReadonlyArray<WatchedAppRule> = [
       !args.includes('Helper'),
     matchWin32: (imageName) => imageName.toLowerCase() === 'doubaowork.exe',
   },
-  {
-    agentId: 'cursor',
-    matchDarwin: (args) =>
-      args.includes('Cursor.app/Contents/MacOS/Cursor') &&
-      !args.includes('--type=') &&
-      !args.includes('crashpad') &&
-      !args.includes('Helper'),
-    matchWin32: (imageName) => imageName.toLowerCase() === 'cursor.exe',
-  },
 ];
 
 /**

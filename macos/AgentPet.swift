@@ -814,38 +814,28 @@ final class PetViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if Task.isCancelled { return }
 
-            // 2 Pets: Tight cohesive dual studio desks (DS + Codex)
+            // 2 Pets: Tight cohesive dual studio desks (DS + WorkBuddy)
             applyRoster(scale: 0.72, slots: [
                 makeSlot("deepseek-harness", "DS", "#3B82F6", .thinking, -49, 12),
-                makeSlot("codex", "CX", "#10B981", .coding, 49, 12),
+                makeSlot("workbuddy", "WB", "#8B5CF6", .coding, 49, 12),
             ])
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             if Task.isCancelled { return }
 
-            // 3 Pets: Tight cohesive 品字型 studio! (WorkBuddy top needing approval, DS & Codex below)
+            // 3 Pets: Tight cohesive 品字型 studio! (WorkBuddy top needing approval, DS & 豆包 below)
             applyRoster(scale: 0.60, slots: [
                 makeSlot("workbuddy", "WB", "#8B5CF6", .waitingApproval, 0, -40),
                 makeSlot("deepseek-harness", "DS", "#3B82F6", .reading, -48, 34),
-                makeSlot("codex", "CX", "#10B981", .runningCmd, 48, 34),
+                makeSlot("doubao-work", "豆包", "#0EA5E9", .searching, 48, 34),
             ])
             try? await Task.sleep(nanoseconds: 3_400_000_000)
-            if Task.isCancelled { return }
-
-            // 4 Pets: Compact 田字型 studio (+ 豆包工作)
-            applyRoster(scale: 0.54, slots: [
-                makeSlot("deepseek-harness", "DS", "#3B82F6", .thinking, -46, -38),
-                makeSlot("codex", "CX", "#10B981", .coding, 46, -38),
-                makeSlot("workbuddy", "WB", "#8B5CF6", .reading, -46, 36),
-                makeSlot("doubao-work", "豆包", "#0EA5E9", .searching, 46, 36),
-            ])
-            try? await Task.sleep(nanoseconds: 3_200_000_000)
             if Task.isCancelled { return }
 
             // Celebrate together -> smoothly settle back to solo DS
             applyRoster(scale: 0.60, slots: [
                 makeSlot("deepseek-harness", "DS", "#3B82F6", .done, 0, -40),
-                makeSlot("codex", "CX", "#10B981", .done, -48, 34),
-                makeSlot("workbuddy", "WB", "#8B5CF6", .done, 48, 34),
+                makeSlot("workbuddy", "WB", "#8B5CF6", .done, -48, 34),
+                makeSlot("doubao-work", "豆包", "#0EA5E9", .done, 48, 34),
             ])
             try? await Task.sleep(nanoseconds: 2_400_000_000)
             if Task.isCancelled { return }

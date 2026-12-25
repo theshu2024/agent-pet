@@ -1,7 +1,7 @@
 {
   "name": "@agent-pet/agent-collector",
   "version": "0.3.0",
-  "description": "Multi-agent signal collectors (DeepSeek Harness Cordis plugin, WorkBuddy/Codex/Claude/Cursor hooks, GUI lifecycle watcher, and service runner).",
+  "description": "Multi-agent signal collectors for DeepSeek Harness, WorkBuddy, and DoubaoWork (Cordis plugin, Hooks, Doubao personal plugin, GUI lifecycle watcher, and service runner).",
   "type": "module",
   "main": "../../dist/packages/agent-collector/src/index.js",
   "types": "../../dist/packages/agent-collector/src/index.d.ts",

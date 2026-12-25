@@ -2,92 +2,84 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-A high-performance, cross-platform (**macOS + Windows**) **4-Layer Monorepo** cleanly separating:
+A high-performance, cross-platform (**macOS + Windows**) **4-Layer Monorepo** that brings **DeepSeek Harness (`● DS`)**, **WorkBuddy (`● WB`)**, and **豆包工作 (`● 豆包`)** to life on your desktop as native 60fps **Cozy Desk Kittens**.
+
+<p align="center">
+  <img src="./docs/assets/pets-showcase.png" alt="agent-pet Cozy Desk Kittens Showcase" width="100%" />
+</p>
+
+---
+
+## 🏗️ 4-Layer Decoupled Architecture
+
+<p align="center">
+  <img src="./docs/assets/architecture.png" alt="agent-pet 4-Layer Decoupled Architecture" width="100%" />
+</p>
+
 1. **`@agent-pet/agent-state`** (`packages/agent-state`) — **Pure State Adapter Library**: Zero-I/O, zero-network canonical state machine (9 phases + granular activities) and lease-based in-memory multi-agent registry.
-2. **`@agent-pet/agent-bus`** (`packages/agent-bus`) — **Local Message Bus**: Lightweight HTTP + one-to-many SSE broker (`127.0.0.1:47291`) that runs `@agent-pet/agent-state` once for all concurrent consumers and fans out canonical snapshots (`/v1/stream`) plus raw signals (`/v1/raw-stream`).
-3. **`@agent-pet/agent-collector`** (`packages/agent-collector`) — **Collector Layer**: Agent-specific listeners & signal translators (DeepSeek Harness Cordis plugin, WorkBuddy / Codex / Claude Code / Cursor hooks, GUI process watcher, and unified background `service`).
-4. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — **Presentation Consumer Layer**: Independent floating **Cozy Desk Kitten** consumer subscribing to Bus SSE, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`** (auto-hides at 0% CPU when no agent is open!).
+2. **`@agent-pet/agent-bus`** (`packages/agent-bus`) — **Local Message Bus**: Single persistent HTTP + one-to-many SSE broker (`127.0.0.1:47291`) that runs `@agent-pet/agent-state` once and fans out canonical snapshots (`/v1/stream`) plus raw signals (`/v1/raw-stream`) to concurrent consumers.
+3. **`@agent-pet/agent-collector`** (`packages/agent-collector`) — **Collector Layer**: Agent-specific listeners & translators — DeepSeek Harness Cordis plugin, WorkBuddy local Hooks, official DoubaoWork personal plugin (`plugins/doubao-work/`), GUI open/quit watcher, and unified background `service`.
+4. **`@agent-pet/pet-consumer`** (`packages/pet-consumer`) — **Presentation Consumer Layer**: Independent floating **Cozy Desk Kitten** consumer subscribing to Bus SSE, rendered natively at 60fps in **macOS Swift (`AppKit + SwiftUI`)** and **Windows `.NET 8 WPF`** (auto-hides at **0% CPU** when no agent is open).
+
+See [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md) for architecture notes.
 
 ---
 
-## 🏗️ 4-Layer Monorepo Architecture
+## ✨ Highlights
 
-```text
-                       ┌──────────────────────────────────────────┐
-                       │ packages/agent-state (Pure State Library) │
-                       │ • Zero I/O, zero network, pure in-memory  │
-                       │ • CASM v1 + StateMachine + Lease Registry │
-                       └────────────────────▲─────────────────────┘
-                                            │ (called as pure library)
-[DeepSeek Harness | WorkBuddy | Codex | 豆包工作 | Claude Code | Cursor]
-        │                               ┌───┴────────────────────────────┐
-        ▼                               │ packages/agent-bus (Local Bus)  │
-┌─────────────────────────────┐  POST   │ • Single port (127.0.0.1:47291) │
-│ packages/agent-collector     │ ──────▶ │ • Authoritative state reduction │
-│ • dsh / hooks / lifecycle   │         │ • SSE /v1/stream + /raw-stream  │
-└─────────────────────────────┘         └───┬──────────────┬─────────────┘
-                                            │ SSE          │ SSE
-                                            ▼              ▼
-                               packages/pet-consumer   Concurrent Consumers
-                             (Floating Desk Kitten)   (Menu Bar, Notify, Hardware)
-                                        │
-                                        ▼
-                             Native Pet App (Swift / WPF)
-```
-
-See [docs/plans/monorepo-agent-state-architecture.md](docs/plans/monorepo-agent-state-architecture.md) for the full design.
+- **3 Distinct Cozy Desk Kittens**:
+  - **DeepSeek Harness (`● DS`)** — Warm Cream-Ginger Tabby (奶橘猫)
+  - **WorkBuddy (`● WB`)** — Silver-Gray British Shorthair (银渐层蓝猫)
+  - **豆包工作 (`● 豆包`)** — Creamy Milk-Tea Ragdoll (布丁布偶猫)
+- **Zero-Friction Lifecycle**: Open any connected client and its kitten appears within ~1s; quit the client (`Cmd+Q`) and it cleanly disappears (0% CPU when hidden).
+- **Unified Multi-Pet Studio**: Multiple concurrent Agents gather onto one stitched studio rug, smoothly scaling into cohesive formations (2 side-by-side, 3 **品字型** with `waiting_user` promoted to top center).
+- **Dedicated Approval Pose (`waiting_user`)**: Waves both fluffy paws eagerly with starry eyes and a warm floor ripple whenever an Agent awaits your permission.
 
 ---
 
-## ✨ Desk Kitten Highlights
+## 🚀 Quick Start
 
-- **Warm Cozy Office Kitten**: Fluffy illustrated cat sitting on a cushioned wooden stool behind an oak desk with a laptop, steaming ceramic mug, potted succulent, and desk-mounted Agent nameplate (`● DS`, `● WB`, `● CX`, `● 豆包`, `● CC`, `● CU`).
-- **Unified Multi-Pet Studio**: Multiple concurrent Agents stay together on one stitched studio rug, smoothly scaling into cohesive formations (2 side-by-side, 3 **品字型** with `waiting_user` promoted to top center, 4 **田字型**, 5–6 studio grid).
-- **Dedicated Approval Pose (`waiting_user`)**: Raises both fluffy paws waving eagerly with starry eyes and a warm floor ripple whenever any Agent awaits your permission.
-
----
-
-## 🚀 Quick Start (DeepSeek Harness)
+### 1. DeepSeek Harness (`● DS`)
 
 ```bash
-# Install into DeepSeek Harness Desktop Client (local path or GitHub)
+# Install into DeepSeek Harness Desktop Client (GitHub or local path)
 dsh plugin --profile desktop add github:theshu2024/agent-pet
 
 # Or local path for development
 dsh plugin --profile desktop add file:/path/to/agent-pet
 ```
 
-### Live Test Non-Pet Consumers Alongside DSH!
-
-While DeepSeek Harness is running with `agent-pet`, open any terminal to see the live canonical SSE state stream from `@agent-pet/agent-state`:
+### 2. WorkBuddy (`● WB`)
 
 ```bash
-npm run stream
+# One-click inject local Hooks (with .bak backup) + start background service
+npm run connect -- workbuddy
 ```
 
-Or simulate another Agent joining your DSH kitten in a multi-pet studio formation:
+Restart WorkBuddy once — opening WorkBuddy automatically wakes `● WB`, and `Cmd+Q` hides it cleanly.
+
+### 3. 豆包工作 / DoubaoWork (`● 豆包`)
 
 ```bash
-curl -X POST http://127.0.0.1:47291/v1/signals \
-  -H 'Content-Type: application/json' \
-  -d '{"agentId":"codex","event":"tool_start","toolName":"edit_file"}'
+# Enable DoubaoWork open/quit watcher + build official personal plugin ZIP
+npm run connect -- doubao-work
 ```
+
+Then import `dist/agent-pet-doubao.zip` into DoubaoWork for zero-token async local Hooks:
+- **DoubaoWork UI**: `插件 → + 添加 → 本地上传` → select `dist/agent-pet-doubao.zip`
+- **Or via Doubao Dev CLI**: `cd plugins/doubao-work && dbx upload --source personal`
 
 ---
 
-## 🔌 Zero-Friction Multi-Agent CLI
+## 🔌 Useful CLI Commands
 
 ```bash
-npm run setup                       # Scan installed Agents on macOS/Windows
-npm run connect -- workbuddy        # Inject hooks + install background service (show on open, hide on quit!)
-npm run connect -- doubao-work      # Build official DoubaoWork Hooks plugin ZIP (dist/agent-pet-doubao.zip) + enable watcher!
-npm run connect -- codex
-npm run connect -- claude-code
-npm run connect -- cursor
-npm run service:install             # Install/restart unified middle-layer service (Hub + Adapters + Pet)
-npm run pet                         # Optionally run standalone floating Pet presenter process (SSE client)
-npm run demo                        # Single-pet full action demo
-npm run demo:multi                  # Multi-pet studio formation demo (1->2->3品字型->4田字型)
+npm run setup                  # Scan installed Agents & show connection status
+npm run service:install        # Install/restart macOS LaunchAgent (Bus + Collectors + Pet)
+npm run stream                 # Subscribe to live canonical SSE state stream in terminal
+npm run demo                   # Single-pet full action showcase
+npm run demo:multi             # Multi-pet studio formation showcase (DS -> DS+WB -> DS+WB+豆包)
+npm run pack:doubao            # Rebuild official DoubaoWork personal plugin ZIP
 ```
 
 ---
@@ -95,8 +87,9 @@ npm run demo:multi                  # Multi-pet studio formation demo (1->2->3�
 ## 🧪 Testing & Native Builds
 
 ```bash
-npm test          # Run full monorepo unit test suite
-npm run build     # Build native macOS Swift or Windows WPF binary
+npm run typecheck  # Strict TypeScript check across all 4 packages
+npm test           # Run full monorepo unit test suite
+npm run build      # Compile native macOS Swift or Windows WPF binary
 ```
 
 GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) automatically tests Node.js on macOS + Windows and builds both native binaries.

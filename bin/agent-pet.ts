@@ -41,10 +41,10 @@ function getFlag(name: string): string | undefined {
 
 function printHelp(): void {
   console.log(`
-agent-pet — 4-Layer Monorepo:
+agent-pet — 4-Layer Monorepo (DeepSeek Harness · WorkBuddy · 豆包工作):
   1. @agent-pet/agent-state     (Pure zero-I/O canonical state adapter & registry)
   2. @agent-pet/agent-bus       (Lightweight local HTTP + one-to-many SSE bus)
-  3. @agent-pet/agent-collector (DSH plugin, WorkBuddy/Codex/Claude/Cursor hooks & GUI watcher)
+  3. @agent-pet/agent-collector (DSH plugin, WorkBuddy hooks, DoubaoWork plugin & GUI watcher)
   4. @agent-pet/pet-consumer    (Cozy Desk Kitten floating consumer: macOS Swift + Windows WPF)
 
 Usage:
@@ -53,15 +53,15 @@ Usage:
   agent-pet pet                 Run standalone Pet consumer process (subscribes to Bus SSE)
   agent-pet hub                 Start standalone Bus + Desk Kitty directly
   agent-pet stream              Subscribe to live canonical AgentSnapshot SSE stream in your terminal
-  agent-pet setup               Auto-detect installed Agents & show hook connection status
-  agent-pet connect <agent>     One-click connect (workbuddy | doubao-work | codex | claude-code | cursor)
-  agent-pet disconnect <agent>  Cleanly remove managed hooks/skills without touching user config
+  agent-pet setup               Auto-detect installed Agents & show connection status
+  agent-pet connect <agent>     One-click connect (workbuddy | doubao-work)
+  agent-pet disconnect <agent>  Cleanly remove managed hooks/config without touching user config
   agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Bus
   agent-pet mcp --source <id>   Run official stdio MCP Collector Server (optional fallback)
   agent-pet pack-doubao         Package official DoubaoWork personal plugin zip (dist/agent-pet-doubao.zip)
   agent-pet build               Compile native macOS (Swift) or Windows (WPF) desktop pet binary
   agent-pet demo                Replay single-pet full action showcase (incl. waiting_approval)
-  agent-pet demo-multi          Replay multi-pet same-anchor studio formation (1 -> 2 -> 3品字型 -> 4田字型)
+  agent-pet demo-multi          Replay multi-pet studio formation (DS -> DS+WB -> DS+WB+豆包 品字型)
   agent-pet watch               Launch desktop pet and stream raw NDJSON messages from stdin
 `);
 }
@@ -366,9 +366,6 @@ function runSetup(): void {
   console.log('\nOne-click connect commands (local repo):');
   console.log('  npm run connect -- workbuddy');
   console.log('  npm run connect -- doubao-work');
-  console.log('  npm run connect -- codex');
-  console.log('  npm run connect -- claude-code');
-  console.log('  npm run connect -- cursor');
   console.log('  dsh plugin --profile desktop add github:theshu2024/agent-pet');
   if (process.platform === 'darwin') {
     console.log(
@@ -389,7 +386,7 @@ function runMcp(): void {
 function runConnect(disconnect = false): void {
   const target = args[1];
   if (!target) {
-    console.error(`Usage: agent-pet ${disconnect ? 'disconnect' : 'connect'} <workbuddy|doubao-work|codex|claude-code|cursor>`);
+    console.error(`Usage: agent-pet ${disconnect ? 'disconnect' : 'connect'} <workbuddy|doubao-work>`);
     process.exitCode = 1;
     return;
   }
@@ -484,31 +481,29 @@ async function runDemo(multi = false): Promise<void> {
   process.on('SIGTERM', cleanup);
 
   if (multi) {
-    console.log('[agent-pet] Replaying Multi-Pet Studio Formation Demo (1 -> 2 -> 3品字型 -> 4田字型)...');
+    console.log('[agent-pet] Replaying Multi-Pet Studio Formation Demo (DS -> DS+WB -> DS+WB+豆包 品字型)...');
     registry.ensureAgent('deepseek-harness', { sticky: true });
     await sleep(900);
 
     registry.ingest({ agentId: 'deepseek-harness', event: 'thinking' });
     await sleep(2000);
 
-    registry.ingest({ agentId: 'codex', event: 'tool_start', toolName: 'edit_file', callId: 'cx1' });
+    registry.ingest({ agentId: 'workbuddy', event: 'tool_start', toolName: 'edit_file', callId: 'wb1' });
     await sleep(2400);
 
     registry.ingest({ agentId: 'deepseek-harness', event: 'tool_start', toolName: 'read_file', callId: 'ds1' });
-    registry.ingest({ agentId: 'workbuddy', event: 'approval_requested', approvalId: 'wb1', toolName: 'bash' });
+    registry.ingest({ agentId: 'workbuddy', event: 'approval_requested', approvalId: 'wb_apr', toolName: 'bash' });
+    registry.ingest({ agentId: 'doubao-work', event: 'tool_start', toolName: 'search_web', callId: 'db1' });
     await sleep(3400);
 
-    registry.ingest({ agentId: 'workbuddy', event: 'approval_resolved', approvalId: 'wb1', outcome: 'allowed', toolName: 'bash' });
-    registry.ingest({ agentId: 'doubao-work', event: 'tool_start', toolName: 'search_web', callId: 'db1' });
-    await sleep(3200);
+    registry.ingest({ agentId: 'workbuddy', event: 'approval_resolved', approvalId: 'wb_apr', outcome: 'allowed', toolName: 'bash' });
+    await sleep(2600);
 
     registry.ingest({ agentId: 'deepseek-harness', event: 'turn_end', outcome: 'completed' });
-    registry.ingest({ agentId: 'codex', event: 'turn_end', outcome: 'completed' });
     registry.ingest({ agentId: 'workbuddy', event: 'turn_end', outcome: 'completed' });
     registry.ingest({ agentId: 'doubao-work', event: 'turn_end', outcome: 'completed' });
     await sleep(3400);
 
-    registry.removeAgent('codex');
     registry.removeAgent('workbuddy');
     registry.removeAgent('doubao-work');
     console.log('[agent-pet] Multi-pet formation demo complete! Press Ctrl+C to quit.');
