@@ -80,7 +80,7 @@ curl -X POST http://127.0.0.1:47291/v1/signals \
 ```bash
 npm run setup                       # 扫描 macOS / Windows 上已安装的本地 Agent
 npm run connect -- workbuddy        # 注入 Hook + 安装常驻中枢服务（打开客户端即出猫，退出即隐藏）
-npm run connect -- doubao-work      # 安装豆包工作 Skill + 输出官方 MCP 配置 + 开启客户端启停监听
+npm run connect -- doubao-work      # 打包官方豆包工作个人插件（dist/agent-pet-doubao.zip，零 Token Hooks）+ 开启启停监听
 npm run connect -- codex
 npm run connect -- claude-code
 npm run connect -- cursor

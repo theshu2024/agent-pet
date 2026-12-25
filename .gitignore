@@ -6,5 +6,7 @@ windows/bin/
 windows/AgentPetWin/bin/
 windows/AgentPetWin/obj/
 .DS_Store
+__pycache__/
+*.pyc
 *.log
 *.tgz

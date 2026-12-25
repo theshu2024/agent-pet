@@ -1,0 +1,57 @@
+{
+  "description": "将豆包工作生命周期状态异步同步到本地 agent-pet Bus (127.0.0.1:47291)",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/com.doubao/hooks/scripts/emit_status.py\"",
+            "commandWindows": "py \"%PLUGIN_ROOT%\\com.doubao\\hooks\\scripts\\emit_status.py\"",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/com.doubao/hooks/scripts/emit_status.py\"",
+            "commandWindows": "py \"%PLUGIN_ROOT%\\com.doubao\\hooks\\scripts\\emit_status.py\"",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/com.doubao/hooks/scripts/emit_status.py\"",
+            "commandWindows": "py \"%PLUGIN_ROOT%\\com.doubao\\hooks\\scripts\\emit_status.py\"",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$PLUGIN_ROOT/com.doubao/hooks/scripts/emit_status.py\"",
+            "commandWindows": "py \"%PLUGIN_ROOT%\\com.doubao\\hooks\\scripts\\emit_status.py\"",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

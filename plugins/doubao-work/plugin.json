@@ -1,0 +1,19 @@
+{
+  "name": "agent-pet-doubao",
+  "version": "0.3.0",
+  "description": "将豆包工作实时任务状态通过本地 Hooks 同步到 agent-pet 桌面小猫伴侣（零 Token 消耗）。",
+  "extensions": {
+    "com.doubao": {
+      "displayName": {
+        "zh": "AgentPet 工位小猫",
+        "en": "AgentPet Desk Kitty"
+      },
+      "displayDescription": {
+        "zh": "通过本地异步 Hooks 将豆包工作的收指令、工具调用、思考与完成状态实时同步到桌面小猫。",
+        "en": "Sync DoubaoWork live task phases to your local AgentPet desktop kitten via async local Hooks."
+      },
+      "icon": "./com.doubao/assets/plugin-icon.png",
+      "pluginVisiblePlatforms": ["pc"]
+    }
+  }
+}

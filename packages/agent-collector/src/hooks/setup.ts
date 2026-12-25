@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -18,11 +19,14 @@ function findRepoRoot(startDir: string): string {
 
 export const REPO_ROOT = findRepoRoot(__dirname);
 export const DEFAULT_CLI_PATH = join(REPO_ROOT, 'dist', 'bin', 'agent-pet.js');
+export const DOUBAO_PLUGIN_DIR = join(REPO_ROOT, 'plugins', 'doubao-work');
+export const DEFAULT_DOUBAO_ZIP_PATH = join(REPO_ROOT, 'dist', 'agent-pet-doubao.zip');
 
 export type ProviderInstallMode =
   | 'cordis-plugin'
   | 'claude-style-hooks'
   | 'cursor-hooks'
+  | 'doubao-personal-plugin'
   | 'mcp-and-skill'
   | 'webhook-or-cli';
 
@@ -90,6 +94,60 @@ When the \`agent-pet\` MCP server is available, briefly report your current task
 If the user asks to pet or interact with the desktop kitten, call \`pet_companion({})\`.
 If the \`agent-pet\` MCP tool is not enabled in the current session, skip silently and continue the user's task normally.
 `;
+}
+
+export function packDoubaoPluginZip(outputPath: string = DEFAULT_DOUBAO_ZIP_PATH): {
+  ok: boolean;
+  zipPath?: string;
+  pluginDir: string;
+  reason?: string;
+} {
+  if (!existsSync(join(DOUBAO_PLUGIN_DIR, 'plugin.json'))) {
+    return {
+      ok: false,
+      pluginDir: DOUBAO_PLUGIN_DIR,
+      reason: `Doubao plugin source not found at ${DOUBAO_PLUGIN_DIR}`,
+    };
+  }
+
+  mkdirSync(dirname(outputPath), { recursive: true });
+  if (existsSync(outputPath)) {
+    rmSync(outputPath, { force: true });
+  }
+
+  if (process.platform === 'win32') {
+    const res = spawnSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Compress-Archive -Path '${DOUBAO_PLUGIN_DIR}\\*' -DestinationPath '${outputPath}' -Force`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    if (res.status !== 0) {
+      return {
+        ok: false,
+        pluginDir: DOUBAO_PLUGIN_DIR,
+        reason: (res.stderr || res.stdout || 'Compress-Archive failed').trim(),
+      };
+    }
+    return { ok: true, zipPath: outputPath, pluginDir: DOUBAO_PLUGIN_DIR };
+  }
+
+  const res = spawnSync(
+    'zip',
+    ['-r', '-q', outputPath, '.', '-x', '*.DS_Store', '__MACOSX/*', '*__pycache__*', '*.pyc'],
+    { cwd: DOUBAO_PLUGIN_DIR, encoding: 'utf8' },
+  );
+  if (res.status !== 0) {
+    return {
+      ok: false,
+      pluginDir: DOUBAO_PLUGIN_DIR,
+      reason: (res.stderr || res.stdout || 'zip command failed').trim(),
+    };
+  }
+  return { ok: true, zipPath: outputPath, pluginDir: DOUBAO_PLUGIN_DIR };
 }
 
 export function getProviderDescriptors(home: string = homedir()): ProviderDescriptor[] {
@@ -166,9 +224,9 @@ export function getProviderDescriptors(home: string = homedir()): ProviderDescri
         '/Applications/DoubaoWork.app',
         join(home, 'AppData', 'Roaming', 'DoubaoWork'),
       ],
-      configPath: join(home, 'DoubaoWork', 'skills', 'agent-pet-status', 'SKILL.md'),
-      mode: 'mcp-and-skill',
-      installHint: '安装 Skill + 在豆包工作 MCP 设置中添加 agent-pet stdio MCP Server',
+      configPath: join(home, '.agent-pet', 'doubao-work.json'),
+      mode: 'doubao-personal-plugin',
+      installHint: '打包个人插件 dist/agent-pet-doubao.zip 上传至豆包工作，或使用 dbx upload --source personal',
     },
   ];
 }
@@ -178,7 +236,7 @@ export function detectInstalledProviders(home: string = homedir()): DetectedProv
     const detected = desc.detectPaths.some((p) => existsSync(p));
     let connected = false;
     if (desc.configPath && existsSync(desc.configPath)) {
-      if (desc.mode === 'mcp-and-skill') {
+      if (desc.mode === 'mcp-and-skill' || desc.mode === 'doubao-personal-plugin') {
         connected = true;
       } else {
         try {
@@ -199,11 +257,13 @@ interface HookConfigFile {
 
 export function installProviderHooks(
   agentId: string,
-  options: { home?: string; cliPath?: string } = {},
+  options: { home?: string; cliPath?: string; packZip?: boolean } = {},
 ): {
   ok: boolean;
   configPath?: string;
   provider?: string;
+  pluginDir?: string;
+  pluginZipPath?: string;
   mcpConfig?: { mcpServers: Record<string, { command: string; args: string[] }> };
   reason?: string;
 } {
@@ -211,6 +271,41 @@ export function installProviderHooks(
   const cliPath = options.cliPath ?? DEFAULT_CLI_PATH;
   const desc = getProviderDescriptors(home).find((d) => d.id === agentId);
   if (!desc) return { ok: false, reason: `Unknown provider "${agentId}".` };
+
+  if (desc.mode === 'doubao-personal-plugin' && desc.configPath) {
+    mkdirSync(dirname(desc.configPath), { recursive: true });
+    let zipPath: string | undefined;
+    if (options.packZip !== false) {
+      const packed = packDoubaoPluginZip();
+      if (packed.ok) zipPath = packed.zipPath;
+    }
+    writeFileSync(
+      desc.configPath,
+      `${JSON.stringify(
+        {
+          provider: 'doubao-work',
+          mode: 'doubao-personal-plugin',
+          pluginDir: DOUBAO_PLUGIN_DIR,
+          ...(zipPath ? { pluginZipPath: zipPath } : {}),
+          connectedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
+    const legacySkillDir = join(home, 'DoubaoWork', 'skills', 'agent-pet-status');
+    if (existsSync(legacySkillDir)) {
+      rmSync(legacySkillDir, { recursive: true, force: true });
+    }
+    return {
+      ok: true,
+      configPath: desc.configPath,
+      provider: desc.label,
+      pluginDir: DOUBAO_PLUGIN_DIR,
+      pluginZipPath: zipPath,
+    };
+  }
 
   if (desc.mode === 'mcp-and-skill' && desc.configPath) {
     mkdirSync(dirname(desc.configPath), { recursive: true });
@@ -275,6 +370,15 @@ export function uninstallProviderHooks(
   }
   if (!existsSync(desc.configPath)) {
     return { ok: true, configPath: desc.configPath, removed: 0 };
+  }
+
+  if (desc.mode === 'doubao-personal-plugin') {
+    rmSync(desc.configPath, { force: true });
+    const legacySkillDir = join(home, 'DoubaoWork', 'skills', 'agent-pet-status');
+    if (existsSync(legacySkillDir)) {
+      rmSync(legacySkillDir, { recursive: true, force: true });
+    }
+    return { ok: true, configPath: desc.configPath, removed: 1 };
   }
 
   if (desc.mode === 'mcp-and-skill') {

@@ -16,6 +16,7 @@ import {
   installCompanionDaemon,
   installProviderHooks,
   isCompanionDaemonInstalled,
+  packDoubaoPluginZip,
   startMcpStdioServer,
   startMiddleLayerService,
   translateHookToSignal,
@@ -56,7 +57,8 @@ Usage:
   agent-pet connect <agent>     One-click connect (workbuddy | doubao-work | codex | claude-code | cursor)
   agent-pet disconnect <agent>  Cleanly remove managed hooks/skills without touching user config
   agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Bus
-  agent-pet mcp --source <id>   Run official stdio MCP Collector Server (for DoubaoWork / MCP clients)
+  agent-pet mcp --source <id>   Run official stdio MCP Collector Server (optional fallback)
+  agent-pet pack-doubao         Package official DoubaoWork personal plugin zip (dist/agent-pet-doubao.zip)
   agent-pet build               Compile native macOS (Swift) or Windows (WPF) desktop pet binary
   agent-pet demo                Replay single-pet full action showcase (incl. waiting_approval)
   agent-pet demo-multi          Replay multi-pet same-anchor studio formation (1 -> 2 -> 3品字型 -> 4田字型)
@@ -413,7 +415,17 @@ function runConnect(disconnect = false): void {
       process.exitCode = 1;
       return;
     }
-    if (res.mcpConfig) {
+    if (res.pluginDir) {
+      console.log(`[agent-pet] Connected ${res.provider}! Enabled DoubaoWork lifecycle watcher.`);
+      if (res.pluginZipPath) {
+        console.log(`[agent-pet] Built official DoubaoWork personal plugin ZIP: ${res.pluginZipPath}`);
+      }
+      console.log('\n[agent-pet] Upload into DoubaoWork for zero-token live Hook animations (choose one):');
+      if (res.pluginZipPath) {
+        console.log(`  1. DoubaoWork UI -> 插件 -> + 添加 -> 本地上传: ${res.pluginZipPath}`);
+      }
+      console.log(`  2. Or via Doubao Dev CLI: cd ${res.pluginDir} && dbx upload --source personal\n`);
+    } else if (res.mcpConfig) {
       console.log(`[agent-pet] Connected ${res.provider}! Installed Skill at ${res.configPath}`);
       console.log('\n[agent-pet] Add this stdio MCP server in DoubaoWork MCP settings for live task animations:');
       console.log(JSON.stringify(res.mcpConfig, null, 2));
@@ -587,6 +599,17 @@ switch (command) {
   case 'mcp':
     runMcp();
     break;
+  case 'pack-doubao': {
+    const out = getFlag('--out');
+    const packed = packDoubaoPluginZip(out);
+    if (!packed.ok) {
+      console.error(`[agent-pet] Failed to package DoubaoWork plugin: ${packed.reason}`);
+      process.exitCode = 1;
+    } else {
+      console.log(`[agent-pet] Built DoubaoWork personal plugin ZIP: ${packed.zipPath}`);
+    }
+    break;
+  }
   case 'setup':
     runSetup();
     break;

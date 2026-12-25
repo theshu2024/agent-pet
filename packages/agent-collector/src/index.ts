@@ -16,9 +16,12 @@ export { translateHookToSignal, type HookHints } from './hooks/translator.js';
 export {
   REPO_ROOT,
   DEFAULT_CLI_PATH,
+  DOUBAO_PLUGIN_DIR,
+  DEFAULT_DOUBAO_ZIP_PATH,
   buildHookCommand,
   buildMcpServerConfig,
   buildDoubaoStatusSkill,
+  packDoubaoPluginZip,
   getProviderDescriptors,
   detectInstalledProviders,
   installProviderHooks,

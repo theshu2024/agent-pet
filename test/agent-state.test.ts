@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ import {
   type AgentStateRecord,
 } from '../packages/agent-state/src/index.js';
 import {
+  DOUBAO_PLUGIN_DIR,
   buildLaunchAgentPlist,
   detectInstalledProviders,
   fromDshApprovalAsked,
@@ -407,7 +409,7 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     registry.dispose();
   });
 
-  it('supports DoubaoWork process detection, Skill installation, and official MCP stdio RPC tools', async () => {
+  it('supports DoubaoWork personal plugin spec, Hooks emitter script, process watcher, and MCP fallback', async () => {
     const macPs = [
       '34402 /Applications/DoubaoWork.app/Contents/MacOS/DoubaoWork',
       '34419 /Applications/DoubaoWork.app/Contents/Helpers/DoubaoWork Browser.app/Contents/MacOS/DoubaoWork Browser --saman-from-chat=34402',
@@ -416,13 +418,68 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     const matched = matchRunningAgentsFromProcessList(macPs, 'darwin', new Set(['doubao-work']));
     assert.equal(matched.get('doubao-work'), '34402');
 
+    // Validate official Doubao Open Platform plugin.json & com.doubao/hooks/hooks.json
+    const manifest = JSON.parse(readFileSync(join(DOUBAO_PLUGIN_DIR, 'plugin.json'), 'utf8')) as {
+      name: string;
+      version: string;
+      extensions: { 'com.doubao': { displayName: { zh: string }; icon: string; pluginVisiblePlatforms: string[] } };
+    };
+    assert.match(manifest.name, /^[a-z0-9][a-z0-9.-]*[a-z0-9]$/);
+    assert.ok(manifest.extensions['com.doubao'].displayName.zh.length > 0);
+    assert.equal(manifest.extensions['com.doubao'].icon, './com.doubao/assets/plugin-icon.png');
+    assert.equal(existsSync(join(DOUBAO_PLUGIN_DIR, 'com.doubao', 'assets', 'plugin-icon.png')), true);
+
+    const hooksDoc = JSON.parse(
+      readFileSync(join(DOUBAO_PLUGIN_DIR, 'com.doubao', 'hooks', 'hooks.json'), 'utf8'),
+    ) as { hooks: Record<string, Array<{ hooks: Array<{ type: string; async?: boolean }> }>> };
+    assert.deepEqual(
+      Object.keys(hooksDoc.hooks).sort(),
+      ['PostToolUse', 'PreToolUse', 'Stop', 'UserPromptSubmit'],
+    );
+    for (const evt of Object.keys(hooksDoc.hooks)) {
+      assert.equal(hooksDoc.hooks[evt][0].hooks[0].type, 'command');
+      assert.equal(hooksDoc.hooks[evt][0].hooks[0].async, true);
+    }
+
+    // Verify emit_status.py translates all 4 official DoubaoWork events & stays fail-open with empty stdout
+    const scriptPath = join(DOUBAO_PLUGIN_DIR, 'com.doubao', 'hooks', 'scripts', 'emit_status.py');
+    if (process.platform !== 'win32') {
+      const pyCheck = spawnSync(
+        'python3',
+        [
+          '-c',
+          `import importlib.util, json; spec=importlib.util.spec_from_file_location("m", ${JSON.stringify(scriptPath)}); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); print(json.dumps([m.build_signal({"hook_event_name":"UserPromptSubmit","prompt":"SECRET"}), m.build_signal({"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"u1","tool_input":{"cmd":"secret"}}), m.build_signal({"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"u1","tool_response":{"isError":True}}), m.build_signal({"hook_event_name":"Stop","last_assistant_message":"done"})]))`,
+        ],
+        { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } },
+      );
+      assert.equal(pyCheck.status, 0);
+      const parsed = JSON.parse(pyCheck.stdout) as RawAgentSignal[];
+      assert.equal(parsed[0].event, 'turn_start');
+      assert.equal(JSON.stringify(parsed).includes('SECRET'), false);
+      assert.equal(parsed[1].event, 'tool_start');
+      assert.equal(parsed[1].toolName, 'Bash');
+      assert.equal(parsed[1].callId, 'u1');
+      assert.equal(parsed[2].event, 'tool_end');
+      assert.equal(parsed[2].isError, true);
+      assert.equal(parsed[3].event, 'turn_end');
+
+      // Fail-open check against an unreachable port
+      const failOpen = spawnSync('python3', [scriptPath], {
+        input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'hi' }),
+        env: { ...process.env, AGENT_PET_PORT: '1' },
+        encoding: 'utf8',
+      });
+      assert.equal(failOpen.status, 0);
+      assert.equal(failOpen.stdout, '');
+    }
+
     const fakeHome = mkdtempSync(join(tmpdir(), 'agent-pet-doubao-test-'));
     try {
       mkdirSync(join(fakeHome, 'DoubaoWork'), { recursive: true });
-      const res = installProviderHooks('doubao-work', { home: fakeHome });
+      const res = installProviderHooks('doubao-work', { home: fakeHome, packZip: false });
       assert.equal(res.ok, true);
       assert.ok(res.configPath && existsSync(res.configPath));
-      assert.ok(res.mcpConfig?.mcpServers['agent-pet']?.args.includes('mcp'));
+      assert.equal(res.pluginDir, DOUBAO_PLUGIN_DIR);
       assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'doubao-work')?.connected, true);
 
       const unres = uninstallProviderHooks('doubao-work', { home: fakeHome });
