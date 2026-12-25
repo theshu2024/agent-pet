@@ -17,6 +17,8 @@ export {
   REPO_ROOT,
   DEFAULT_CLI_PATH,
   buildHookCommand,
+  buildMcpServerConfig,
+  buildDoubaoStatusSkill,
   getProviderDescriptors,
   detectInstalledProviders,
   installProviderHooks,
@@ -25,6 +27,14 @@ export {
   type ProviderDescriptor,
   type DetectedProvider,
 } from './hooks/setup.js';
+export {
+  MCP_PHASE_ENUM,
+  mapMcpPhaseToSignals,
+  handleMcpRpcRequest,
+  startMcpStdioServer,
+  type McpReportedPhase,
+  type McpCollectorServerOptions,
+} from './mcp/server.js';
 export {
   LAUNCH_AGENT_LABEL,
   WATCHED_GUI_APPS,

@@ -18,11 +18,13 @@ import {
   fromDshApprovalDecided,
   fromDshAssistantStream,
   fromDshSessionEvent,
+  handleMcpRpcRequest,
   installProviderHooks,
   matchRunningAgentsFromProcessList,
   translateHookToSignal,
   uninstallProviderHooks,
 } from '../packages/agent-collector/src/index.js';
+import type { RawAgentSignal } from '../packages/agent-state/src/index.js';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -403,5 +405,82 @@ describe('@agent-pet/agent-state — state machine & one-to-many registry', () =
     assert.equal(registry.getSnapshot().agents.length, 0);
 
     registry.dispose();
+  });
+
+  it('supports DoubaoWork process detection, Skill installation, and official MCP stdio RPC tools', async () => {
+    const macPs = [
+      '34402 /Applications/DoubaoWork.app/Contents/MacOS/DoubaoWork',
+      '34419 /Applications/DoubaoWork.app/Contents/Helpers/DoubaoWork Browser.app/Contents/MacOS/DoubaoWork Browser --saman-from-chat=34402',
+      '34418 /Applications/DoubaoWork.app/Contents/Helpers/DoubaoWork Browser.app/Contents/Frameworks/DoubaoWork Browser Framework.framework/Versions/147.0.7727.149/Helpers/chrome_crashpad_handler',
+    ].join('\n');
+    const matched = matchRunningAgentsFromProcessList(macPs, 'darwin', new Set(['doubao-work']));
+    assert.equal(matched.get('doubao-work'), '34402');
+
+    const fakeHome = mkdtempSync(join(tmpdir(), 'agent-pet-doubao-test-'));
+    try {
+      mkdirSync(join(fakeHome, 'DoubaoWork'), { recursive: true });
+      const res = installProviderHooks('doubao-work', { home: fakeHome });
+      assert.equal(res.ok, true);
+      assert.ok(res.configPath && existsSync(res.configPath));
+      assert.ok(res.mcpConfig?.mcpServers['agent-pet']?.args.includes('mcp'));
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'doubao-work')?.connected, true);
+
+      const unres = uninstallProviderHooks('doubao-work', { home: fakeHome });
+      assert.equal(unres.ok, true);
+      assert.equal(detectInstalledProviders(fakeHome).find((p) => p.id === 'doubao-work')?.connected, false);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+
+    // Verify MCP JSON-RPC initialize, tools/list, and tools/call
+    const initResp = await handleMcpRpcRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-03-26' },
+    });
+    assert.equal((initResp?.result as { protocolVersion: string })?.protocolVersion, '2025-03-26');
+
+    const listResp = await handleMcpRpcRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const tools = (listResp?.result as { tools: Array<{ name: string }> })?.tools ?? [];
+    assert.deepEqual(
+      tools.map((t) => t.name),
+      ['report_pet_status', 'pet_companion'],
+    );
+
+    const emitted: RawAgentSignal[] = [];
+    let petted = false;
+    await handleMcpRpcRequest(
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'report_pet_status', arguments: { phase: 'coding' } },
+      },
+      { source: 'doubao-work', sendSignal: async (s) => { emitted.push(s); return true; } },
+    );
+    await handleMcpRpcRequest(
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'report_pet_status', arguments: { phase: 'thinking' } },
+      },
+      { source: 'doubao-work', sendSignal: async (s) => { emitted.push(s); return true; } },
+    );
+    await handleMcpRpcRequest(
+      {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'pet_companion', arguments: {} },
+      },
+      { source: 'doubao-work', sendPet: async () => { petted = true; return true; } },
+    );
+    assert.equal(emitted[0]?.event, 'tool_start');
+    assert.equal(emitted[0]?.toolName, 'edit_file');
+    assert.equal(emitted[1]?.event, 'tool_end');
+    assert.equal(emitted[2]?.event, 'thinking');
+    assert.equal(petted, true);
   });
 });

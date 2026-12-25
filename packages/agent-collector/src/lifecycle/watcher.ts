@@ -24,6 +24,16 @@ export const WATCHED_GUI_APPS: ReadonlyArray<WatchedAppRule> = [
     matchWin32: (imageName) => imageName.toLowerCase() === 'workbuddy.exe',
   },
   {
+    agentId: 'doubao-work',
+    matchDarwin: (args) =>
+      args.includes('DoubaoWork.app/Contents/MacOS/DoubaoWork') &&
+      !args.includes('DoubaoWork Browser') &&
+      !args.includes('--type=') &&
+      !args.includes('crashpad') &&
+      !args.includes('Helper'),
+    matchWin32: (imageName) => imageName.toLowerCase() === 'doubaowork.exe',
+  },
+  {
     agentId: 'cursor',
     matchDarwin: (args) =>
       args.includes('Cursor.app/Contents/MacOS/Cursor') &&

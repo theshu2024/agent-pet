@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ export type ProviderInstallMode =
   | 'cordis-plugin'
   | 'claude-style-hooks'
   | 'cursor-hooks'
+  | 'mcp-and-skill'
   | 'webhook-or-cli';
 
 export interface ProviderDescriptor {
@@ -54,6 +55,41 @@ export function buildHookCommand(
   const quotedCli = JSON.stringify(cliPath);
   const eventFlag = eventHint ? ` --event ${eventHint}` : '';
   return `${quotedNode} ${quotedCli} emit --source ${source}${eventFlag}`;
+}
+
+export function buildMcpServerConfig(
+  source: string = 'doubao-work',
+  cliPath: string = DEFAULT_CLI_PATH,
+  nodePath: string = process.execPath,
+): { mcpServers: Record<string, { command: string; args: string[] }> } {
+  return {
+    mcpServers: {
+      'agent-pet': {
+        command: nodePath,
+        args: [cliPath, 'mcp', '--source', source],
+      },
+    },
+  };
+}
+
+export function buildDoubaoStatusSkill(): string {
+  return `---
+name: agent-pet-status
+description: Sync DoubaoWork task progress to the local agent-pet desktop companion via the agent-pet MCP server.
+---
+
+# Agent Pet Status Sync
+
+When the \`agent-pet\` MCP server is available, briefly report your current task phase using \`report_pet_status\` at key milestones (do not spam every step; 2–4 calls per task is ideal):
+
+1. When starting to analyze a non-trivial request: \`report_pet_status({ phase: "thinking" })\`
+2. When reading files, searching info, writing/editing content, or running tools: call \`report_pet_status\` with one of \`"reading"\`, \`"searching"\`, \`"coding"\`, \`"running_cmd"\`, or \`"using_tool"\`
+3. When asking the user for confirmation or approval: \`report_pet_status({ phase: "waiting_approval" })\`
+4. Right before giving the final answer or when finished: \`report_pet_status({ phase: "completed" })\` (or \`"error"\` if the task failed)
+
+If the user asks to pet or interact with the desktop kitten, call \`pet_companion({})\`.
+If the \`agent-pet\` MCP tool is not enabled in the current session, skip silently and continue the user's task normally.
+`;
 }
 
 export function getProviderDescriptors(home: string = homedir()): ProviderDescriptor[] {
@@ -125,12 +161,14 @@ export function getProviderDescriptors(home: string = homedir()): ProviderDescri
       id: 'doubao-work',
       label: '豆包工作 (Doubao Work)',
       detectPaths: [
-        join(home, '.doubao'),
-        join(home, 'Library', 'Application Support', 'Doubao'),
-        join(home, 'AppData', 'Roaming', 'Doubao'),
+        join(home, 'DoubaoWork'),
+        join(home, 'Library', 'Application Support', 'DoubaoWork'),
+        '/Applications/DoubaoWork.app',
+        join(home, 'AppData', 'Roaming', 'DoubaoWork'),
       ],
-      mode: 'webhook-or-cli',
-      installHint: '可通过 POST http://127.0.0.1:47291/v1/signals 上报状态，或后续对接 dbx 插件',
+      configPath: join(home, 'DoubaoWork', 'skills', 'agent-pet-status', 'SKILL.md'),
+      mode: 'mcp-and-skill',
+      installHint: '安装 Skill + 在豆包工作 MCP 设置中添加 agent-pet stdio MCP Server',
     },
   ];
 }
@@ -140,10 +178,14 @@ export function detectInstalledProviders(home: string = homedir()): DetectedProv
     const detected = desc.detectPaths.some((p) => existsSync(p));
     let connected = false;
     if (desc.configPath && existsSync(desc.configPath)) {
-      try {
-        connected = isManagedHook(readFileSync(desc.configPath, 'utf8'));
-      } catch {
-        connected = false;
+      if (desc.mode === 'mcp-and-skill') {
+        connected = true;
+      } else {
+        try {
+          connected = isManagedHook(readFileSync(desc.configPath, 'utf8'));
+        } catch {
+          connected = false;
+        }
       }
     }
     return { ...desc, detected, connected };
@@ -158,11 +200,28 @@ interface HookConfigFile {
 export function installProviderHooks(
   agentId: string,
   options: { home?: string; cliPath?: string } = {},
-): { ok: boolean; configPath?: string; provider?: string; reason?: string } {
+): {
+  ok: boolean;
+  configPath?: string;
+  provider?: string;
+  mcpConfig?: { mcpServers: Record<string, { command: string; args: string[] }> };
+  reason?: string;
+} {
   const home = options.home ?? homedir();
   const cliPath = options.cliPath ?? DEFAULT_CLI_PATH;
   const desc = getProviderDescriptors(home).find((d) => d.id === agentId);
   if (!desc) return { ok: false, reason: `Unknown provider "${agentId}".` };
+
+  if (desc.mode === 'mcp-and-skill' && desc.configPath) {
+    mkdirSync(dirname(desc.configPath), { recursive: true });
+    writeFileSync(desc.configPath, buildDoubaoStatusSkill(), 'utf8');
+    return {
+      ok: true,
+      configPath: desc.configPath,
+      provider: desc.label,
+      mcpConfig: buildMcpServerConfig(desc.id, cliPath),
+    };
+  }
 
   if ((desc.mode !== 'claude-style-hooks' && desc.mode !== 'cursor-hooks') || !desc.configPath || !desc.events) {
     return { ok: false, reason: `${desc.label} uses ${desc.mode}. Hint: ${desc.installHint}` };
@@ -216,6 +275,11 @@ export function uninstallProviderHooks(
   }
   if (!existsSync(desc.configPath)) {
     return { ok: true, configPath: desc.configPath, removed: 0 };
+  }
+
+  if (desc.mode === 'mcp-and-skill') {
+    rmSync(dirname(desc.configPath), { recursive: true, force: true });
+    return { ok: true, configPath: desc.configPath, removed: 1 };
   }
 
   const json = JSON.parse(readFileSync(desc.configPath, 'utf8')) as HookConfigFile;

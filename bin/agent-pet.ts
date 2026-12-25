@@ -16,6 +16,7 @@ import {
   installCompanionDaemon,
   installProviderHooks,
   isCompanionDaemonInstalled,
+  startMcpStdioServer,
   startMiddleLayerService,
   translateHookToSignal,
   uninstallCompanionDaemon,
@@ -52,9 +53,10 @@ Usage:
   agent-pet hub                 Start standalone Bus + Desk Kitty directly
   agent-pet stream              Subscribe to live canonical AgentSnapshot SSE stream in your terminal
   agent-pet setup               Auto-detect installed Agents & show hook connection status
-  agent-pet connect <agent>     One-click inject hooks (workbuddy | codex | claude-code | cursor)
-  agent-pet disconnect <agent>  Cleanly remove managed hooks without touching user hooks
+  agent-pet connect <agent>     One-click connect (workbuddy | doubao-work | codex | claude-code | cursor)
+  agent-pet disconnect <agent>  Cleanly remove managed hooks/skills without touching user config
   agent-pet emit --source <id>  Fast stdin hook emitter -> posts signal to local Bus
+  agent-pet mcp --source <id>   Run official stdio MCP Collector Server (for DoubaoWork / MCP clients)
   agent-pet build               Compile native macOS (Swift) or Windows (WPF) desktop pet binary
   agent-pet demo                Replay single-pet full action showcase (incl. waiting_approval)
   agent-pet demo-multi          Replay multi-pet same-anchor studio formation (1 -> 2 -> 3品字型 -> 4田字型)
@@ -361,6 +363,7 @@ function runSetup(): void {
   }
   console.log('\nOne-click connect commands (local repo):');
   console.log('  npm run connect -- workbuddy');
+  console.log('  npm run connect -- doubao-work');
   console.log('  npm run connect -- codex');
   console.log('  npm run connect -- claude-code');
   console.log('  npm run connect -- cursor');
@@ -374,10 +377,17 @@ function runSetup(): void {
   }
 }
 
+function runMcp(): void {
+  const source = getFlag('--source') || 'doubao-work';
+  const host = getFlag('--host') || DEFAULT_BUS_HOST;
+  const port = Number(getFlag('--port') || process.env.AGENT_PET_PORT || DEFAULT_BUS_PORT);
+  startMcpStdioServer({ source, host, port });
+}
+
 function runConnect(disconnect = false): void {
   const target = args[1];
   if (!target) {
-    console.error(`Usage: agent-pet ${disconnect ? 'disconnect' : 'connect'} <workbuddy|codex|claude-code|cursor>`);
+    console.error(`Usage: agent-pet ${disconnect ? 'disconnect' : 'connect'} <workbuddy|doubao-work|codex|claude-code|cursor>`);
     process.exitCode = 1;
     return;
   }
@@ -388,7 +398,7 @@ function runConnect(disconnect = false): void {
       process.exitCode = 1;
       return;
     }
-    console.log(`[agent-pet] Removed ${res.removed ?? 0} hook entries from ${res.configPath}`);
+    console.log(`[agent-pet] Removed ${res.removed ?? 0} entries from ${res.configPath}`);
     const stillWatchingGui = detectInstalledProviders().some(
       (p) => p.connected && WATCHED_GUI_APPS.some((w) => w.agentId === p.id),
     );
@@ -403,7 +413,14 @@ function runConnect(disconnect = false): void {
       process.exitCode = 1;
       return;
     }
-    console.log(`[agent-pet] Connected ${res.provider}! Updated ${res.configPath} (backup saved as .agent-pet.bak)`);
+    if (res.mcpConfig) {
+      console.log(`[agent-pet] Connected ${res.provider}! Installed Skill at ${res.configPath}`);
+      console.log('\n[agent-pet] Add this stdio MCP server in DoubaoWork MCP settings for live task animations:');
+      console.log(JSON.stringify(res.mcpConfig, null, 2));
+      console.log('');
+    } else {
+      console.log(`[agent-pet] Connected ${res.provider}! Updated ${res.configPath} (backup saved as .agent-pet.bak)`);
+    }
     const isGuiApp = WATCHED_GUI_APPS.some((w) => w.agentId === target);
     if (isGuiApp && process.platform === 'darwin' && !args.includes('--no-daemon')) {
       const daemonRes = installCompanionDaemon();
@@ -566,6 +583,9 @@ switch (command) {
     break;
   case 'emit':
     await runEmit();
+    break;
+  case 'mcp':
+    runMcp();
     break;
   case 'setup':
     runSetup();

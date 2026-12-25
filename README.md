@@ -80,6 +80,7 @@ curl -X POST http://127.0.0.1:47291/v1/signals \
 ```bash
 npm run setup                       # Scan installed Agents on macOS/Windows
 npm run connect -- workbuddy        # Inject hooks + install background service (show on open, hide on quit!)
+npm run connect -- doubao-work      # Install DoubaoWork Skill + show MCP config + enable open/quit watcher!
 npm run connect -- codex
 npm run connect -- claude-code
 npm run connect -- cursor
